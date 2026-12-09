@@ -36,6 +36,7 @@ const stays = (line, answer) => {
 };
 
 const CHOL = 'CHOL, TOT  180  <200 mg/dL';
+const LOST = 'HEPATITIS C ANTIBODY  HEMOLYZED';
 const GOOD = { test: 'Cholesterol, total', value: '180', unit: 'mg/dL', range: '<200', flag: null };
 
 test('parseReply finds the list in whatever is pasted', () => {
@@ -65,11 +66,13 @@ test('isSameTest allows abbreviations only', () => {
   for (const [printed, id] of [
     ['TESTOSTERONE', 'testosterone-free'], ['MAGNESIUM', 'magnesium-rbc'], ['CALCIUM, IONIZED', 'calcium'], ['PHOS', 'alkaline-phosphatase'], ['T3', 't3-free'],
     ['HGB', 'hemoglobin'], ['EPA/ARACHIDONIC ACID RATIO', 'arachidonic-acid-epa-ratio'],
+    // Whole blood isn't serum, a heading's word isn't in the name, and a name that ends with a comma goes on.
+    ['MERCURY, SERUM', 'mercury-blood'], ['ARSENIC, PLASMA', 'arsenic-blood'], ['ZINC, BLOOD', 'zinc'], ['KETONES, SERUM', 'urine-ketones'], ['OCCULT BLOOD TEST', 'urine-blood'], ['CREATININE,', 'creatinine'],
   ]) assert.equal(same(printed, id), false, printed);
   for (const printed of ['', 'SERUM, TOTAL']) assert.equal(dict.entries.some((e) => isSameTest(printed, e)), false, printed);
 });
 
-test('a good answer gives a row that the page could read its test', () => {
+test('a good answer only adds the test to a row that the page could read', () => {
   const page = read(CHOL, 'FERRITIN  48  16-232 ng/mL');
   const [parsed, ferritin] = page.rows;
   assert.equal(statusOf(parsed), 'unrecognized');
@@ -118,9 +121,13 @@ test('the page\'s value has to suit the test', () => {
   stays('ALBUM  4.O  3.6-5.1 g/dL', { test: 'Albumin', value: '4.0', unit: 'g/dL' });
   stays('GLUC  HEMOLYZED  65-99 mg/dL', { test: 'Glucose', value: 'HEMOLYZED' });
   assert.deepEqual(fillOne('HEP C ANTIBODY  HEMOLYZED  NON-REACTIVE', { test: 'Hepatitis C antibody', value: 'HEMOLYZED' }).issues, ['check-ai']);
+  // Of blood in urine, this is a result.
+  assert.deepEqual(fillOne('OCCULT, URINE  HEMOLYZED TRACE  NEGATIVE', { test: 'Urine occult blood' }).issues, []);
+  // "A" may be a flag or half of a blood type, and words are no result where the range has numbers.
+  assert.deepEqual(fillOne('HEP C ANTIBODY  A POSITIVE  NON-REACTIVE', { test: 'Hepatitis C antibody' }).issues, ['check-ai']);
+  const ratio = (value) => fillOne(`BUN/CREAT RATIO  ${value}  6-22`, { test: 'BUN/creatinine ratio', value }).issues;
+  assert.deepEqual([ratio('16'), ratio('SEE BELOW')], [[], ['check-ai']]);
 });
-
-const LOST = 'HEPATITIS C ANTIBODY  HEMOLYZED';
 
 test('flags and values of a row that wasn\'t read', () => {
   const answered = (value, flag) => {
@@ -144,7 +151,20 @@ test('a name that may be another test\'s needs a check', () => {
   const creatinine = (...others) => fillOne('CREAT  1.1  0.6-1.3 mg/dL', { test: 'Creatinine', value: '1.1', unit: 'mg/dL', range: '0.6-1.3' }, ...others).issues;
   assert.deepEqual(creatinine(), []);
   for (const heading of ['URINALYSIS, COMPLETE', 'MICROALBUMIN, RANDOM']) assert.deepEqual(creatinine([[30, heading]]), ['check-ai'], heading);
+  assert.deepEqual(fillOne('SELEN, SERUM  110  ug/L', { test: 'Selenium' }).issues, []);
   for (const name of ['Selenium', 'Selenium, blood']) assert.deepEqual(fillOne('SELEN  110  ug/L', { test: name, value: '110', unit: 'ug/L' }).issues, ['check-ai'], name);
+});
+
+test('a test from blood below a line about urine needs a check', () => {
+  const issues = (name, ...lines) => {
+    const page = read([[30, 'HEAVY METALS, RANDOM URINE']], ...lines);
+    return fill(page, { row: page.rows.at(-1).id, test: name }).rows.at(-1).issues;
+  };
+  const MERCURY = 'MERCURY  2  <5 mcg/L';
+  assert.deepEqual(issues('Mercury, blood', MERCURY), ['check-ai']);
+  assert.deepEqual(issues('Amylase', 'AMYLASE  90  21-101 U/L'), ['check-ai']);
+  // The page reads a blood test only where no heading is about urine.
+  assert.deepEqual(issues('Mercury, blood', [[30, 'CHEMISTRY PANEL']], 'FERRITIN  48  16-232 ng/mL', MERCURY), []);
 });
 
 test('a test that is on the card twice', () => {

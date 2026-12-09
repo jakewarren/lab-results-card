@@ -18,7 +18,7 @@ import {
  *  value null = the lab gave no result (SEE NOTE etc.), or it couldn't be read (issue not-read); entry null = not recognized;
  *  unit = UCUM if known else as printed, "" if none;
  *  collected = null unless another date is printed above it (the report's collected applies otherwise);
- *  origin ai = the member's AI gave the test or the result. */
+ *  origin ai = a result with a test that the member's AI filled in or found. */
 
 /** @typedef {{kind?:string, from:number, to:number}} Span one column, from its label to the next */
 /** @typedef {{test?:number, value?:number, outOfRange?:number, range?:number, units?:Span, others?:Span[], isUnclear?:boolean, hasUnknown?:boolean}} Columns
@@ -54,10 +54,10 @@ const SPAN = /^([\d.,]+\s*[-–]\s*[\d.,]+)(?:\s+(\D.*))?$/;
 // Units that UNIT_MAP doesn't have: "g/L", "x10^9/L".
 const UNIT = /^(x?10[e*^]\d+|[a-z]*)\/[umd]?(l|g|hpf|lpf|min)\b\S*$/i;
 // "CREATININE," goes on below, so it isn't plain creatinine.
-const UNFINISHED = /[,/-]$/;
+export const UNFINISHED = /[,/-]$/;
 // On two lines, "eGFR" and "CREATININE" may be two tests, and so may "eGFR (CREATININE)" and "CYSTATIN C".
 const TWO_TESTS = /^egfr\s+(creatinine|\(creatinine\))/i;
-const URINE = /\burin/i;
+export const URINE = /\burin/i;
 // The class of an allergy result, 0 to 6, says nothing its number doesn't.
 const CLASS = /^class\s+(0\/1|[0-6])(?=\s|$)/i;
 export const PANEL = /\b(panel|profile|cbc|chemistry)\b/i;

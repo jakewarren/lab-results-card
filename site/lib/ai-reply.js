@@ -1,7 +1,7 @@
 import { EXAMPLE_TEST } from './ai-prompt.js';
 import { isRepeat, runChecks } from './checks.js';
 import { normalizeName } from './dictionary.js';
-import { isRemark, readFlag } from './results.js';
+import { isRemark, readFlag, RESULT_WORD, UNFINISHED, URINE } from './results.js';
 import { isUnread, readValue, valueText } from './review-state.js';
 import { normalizeUnit, parseRangeCell } from './values.js';
 
@@ -57,21 +57,46 @@ function isLikeName(printed, name) {
   return [[a, b], [b, a]].every(([x, y]) => x.every((w) => y.some((o) => isLikeWord(w, o))));
 }
 
+/** @param {string} printed @param {DictEntry} entry @returns {string[]} the test's names that the printed one may stand for */
+function likeNames(printed, { name, aliases }) {
+  const isBlood = (text) => /\bblood\b/i.test(text);
+  // Whole blood isn't serum: "MERCURY, SERUM" isn't "Mercury, blood", and "ZINC, BLOOD" isn't "Zinc".
+  const isSpecimen = (n) => (isBlood(printed) ? isBlood(`${name} ${n}`) : !(isBlood(name) && /\b(serum|plasma)\b/i.test(printed)));
+  return [name, ...aliases].filter((n) => isLikeName(printed, n) && isSpecimen(n));
+}
+
 /** @param {string} printed name @param {DictEntry} entry @returns {boolean} whether the name itself says that it's this test */
 export function isSameTest(printed, entry) {
   // "MAGNESIUM" is the red cell test only under a heading that says so.
-  const aliases = entry.aliases.filter((a) => !entry.context || normalizeName(a).includes(entry.context));
-  return [entry.name, ...aliases].some((name) => isLikeName(printed, name));
+  const isWhole = (n) => n === entry.name || !entry.context || normalizeName(n).includes(entry.context);
+  return !UNFINISHED.test(printed) && likeNames(printed, entry).some(isWhole);
 }
 
 /** Whether the name may be another test's, one with a code for this unit: CREAT is also urine creatinine if a line of the PDF is about urine.
  *  @param {Row} row @param {Report} report @param {Dict} dict */
 const hasLookAlike = ({ name, entry, unit }, { pdfText }, dict) => dict.entries.some((e) => e !== entry && Object.hasOwn(e.codes, unit)
-  && [e.name, ...e.aliases].some((n) => isLikeName(name, n) && (!e.context || pdfText.split('\n').some((line) => dict.match(n, line) === e))));
+  && likeNames(name, e).some((n) => !e.context || pdfText.split('\n').some((line) => dict.match(n, line) === e)));
 
-/** Whether the row's name and value leave a doubt about its test or its result. @param {Row} row @param {Report} report @param {Dict} dict */
+/** Whether the row may be a result from urine: no blood test that the page is sure of stands between it and a line about urine above.
+ *  @param {Row} row @param {Report} report */
+function isBelowUrine({ rawText }, { pdfText, rows, otherRows }) {
+  const [first] = rawText.split('\n');
+  const bloodTests = [...rows, ...otherRows].filter((r) => r.entry && !r.issues.length && !URINE.test(r.entry.name));
+  const blood = new Set(bloodTests.flatMap((r) => r.rawText.split('\n')));
+  let isUrine = false;
+  return pdfText.split('\n').some((line) => {
+    isUrine = URINE.test(line) || (isUrine && !blood.has(line));
+    return isUrine && line === first;
+  });
+}
+
+/** Whether the value may be no result of its test. Where the range has numbers, "SEE BELOW" isn't one. @param {Row} row */
+const isOddText = ({ entry, value, range }) => value.kind === 'text'
+  && (isRemark(value.text, entry) || ((range?.low ?? range?.high) !== undefined && !RESULT_WORD.test(value.text)));
+
+/** Whether what is printed leaves a doubt about the row's test or its result. @param {Row} row @param {Report} report @param {Dict} dict */
 const isDoubtful = (row, report, dict) => !isSameTest(row.name, row.entry) || hasLookAlike(row, report, dict)
-  || (row.value.kind === 'text' && isRemark(row.value.text, row.entry));
+  || (!URINE.test(row.entry.name) && isBelowUrine(row, report)) || isOddText(row);
 
 /** @param {Dict} dict @param {string} name @returns {DictEntry|undefined} */
 const findEntry = (dict, name) => dict.entries.find((e) => normalizeName(e.name) === normalizeName(name));
@@ -97,7 +122,7 @@ function fillRow(row, answers, report, dict) {
   };
   // What the page didn't read itself differs too.
   const differs = (given, ...own) => given !== '' && !own.some((o = '') => o.replace(/\s/g, '') === given.replace(/\s/g, ''));
-  const needsCheck = answers.length > 1 || differs(answer.value, row.value?.text, valueText(row)) || differs(unit, row.unit)
+  const needsCheck = answers.length > 1 || differs(read.value.text, row.value?.text) || differs(answer.value, row.value?.text, valueText(row)) || differs(unit, row.unit)
     || differs(range?.text ?? answer.range, row.range?.text) || (answer.flag && !flag) || isDoubtful(filled, report, dict);
   if (needsCheck) filled.issues.push('check-ai');
   return filled;
