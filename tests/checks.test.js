@@ -25,6 +25,13 @@ test('not-in-pdf', () => {
   assert.deepEqual(check([row({ value: txt('NOT  DETECTED'), unit: '', entry: null })], { pdfText: 'X\nNOT DETECTED' }), [[]]);
   assert.deepEqual(check([row({ entry: null, value: num(7) })], { pdfText: 'nothing' }), [['not-in-pdf']]);
   assert.deepEqual(check([row({ value: null })], { pdfText: 'nothing' }), [[]]);
+  // Part of a longer number, or of a value with a sign.
+  assert.deepEqual(check([row({ entry: null, value: num(188) })], { pdfText: 'PLATELETS 1,188 H' }), [['not-in-pdf']]);
+  for (const pdfText of ['CRP <10 mg/L', 'CRP < 10 mg/L', 'EGFR > OR = 10', 'EGFR >= 10']) assert.deepEqual(check([row({ entry: null, value: num(10) })], { pdfText }), [['not-in-pdf']], pdfText);
+  assert.deepEqual(check([row({ entry: null, value: num(10) })], { pdfText: 'CRP 10 <10' }), [[]]);
+  assert.deepEqual(check([row({ entry: null, value: cens('<', 10) })], { pdfText: 'CRP <10' }), [[]]);
+  // A scan has no text to look in.
+  assert.deepEqual(check([row()], { pdfText: '' }), [[]]);
 });
 
 test('unitIssue', () => {

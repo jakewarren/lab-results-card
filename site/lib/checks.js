@@ -35,13 +35,14 @@ const sameResult = (a, b) => (!a.unit || !b.unit || a.unit === b.unit) && a.valu
 const sameCollection = (a, b) => (a === null || b === null ? a === b : isSameDate(a, b));
 // One draw: the same moment, or a date without a time against a time on that day. Two times on one day are two draws.
 const sameDraw = (a, b) => a === b || (a !== null && b !== null && (isDatedLike(a, b) || isDatedLike(b, a)));
+const about = (a, b, { collected }, same = sameCollection) => a.value && a.entry?.id === b.entry?.id && same(a.collected ?? collected, b.collected ?? collected);
+/** Whether o is another result of the row's test from the same draw, in any copy. @param {Row} o @param {Row} row @param {Report} report @returns {boolean} */
+export const isRepeat = (o, row, report) => o !== row && Boolean(about(o, row, report, sameDraw));
 const flagContradicts = (flag, status) => (flag === 'H' ? status !== 'above' : flag === 'L' ? status !== 'below' : flag === 'A' ? status === 'inside' : status !== 'inside');
 
 /** @param {Report} report @returns {Row[]} the rows with `issues` filled in; the inputs are not changed */
 export function runChecks(report) {
   const pdf = squash(report.pdfText);
-  const day = (r) => r.collected ?? report.collected;
-  const about = (a, b, same = sameCollection) => a.value && a.entry?.id === b.entry?.id && same(day(a), day(b));
   const lost = [...report.rows, ...report.otherRows].filter((r) => r.entry && r.issues.includes('not-read'));
   const isNamed = (a, b) => normalizeName(a) === normalizeName(b);
   // "MAGNESIUM, RBC" without a result may be the heading of a row "MAGNESIUM". Printed alike, the two are told apart by their panels.
@@ -50,15 +51,16 @@ export function runChecks(report) {
     const { entry, value } = row;
     if (!value) return { ...row, issues: [...row.issues] };
     const found = [];
-    if (!new RegExp(`(?<![\\w.])${escape(squash(value.text))}(?![\\w.])`).test(pdf)) found.push('not-in-pdf');
+    // "188" isn't "1,188", and "10" isn't "< 10" or "> OR = 10".
+    if (pdf && !new RegExp(`(?<![\\w.]|\\d,|[<>≤≥]\\s*(?:[Oo][Rr]\\s*)?=?\\s*)${escape(squash(value.text))}(?![\\w.])`).test(pdf)) found.push('not-in-pdf');
     if (unitIssue(entry, row.unit)) found.push('unit-unexpected');
     if (entry) {
-      const others = report.otherRows.filter((o) => o.copy !== row.copy && about(o, row));
+      const others = report.otherRows.filter((o) => o.copy !== row.copy && about(o, row, report));
       const disagrees = [...new Set(others.map((o) => o.copy))].some((copy) => !others.some((o) => o.copy === copy && sameResult(o, row)));
       if (disagrees) found.push('copies-disagree');
       const status = rangeStatus(value, row.range);
       if (status && flagContradicts(row.flag, status)) found.push('flag-vs-range');
-      if (report.rows.some((o) => o !== row && o.copy === row.copy && about(o, row, sameDraw))) found.push('duplicate');
+      if (report.rows.some((o) => o.copy === row.copy && isRepeat(o, row, report))) found.push('duplicate');
       if (lost.some((o) => isMaybe(row, o))) found.push('unclear-layout');
     }
     return { ...row, issues: [...row.issues, ...found.filter((i) => !row.issues.includes(i))] };

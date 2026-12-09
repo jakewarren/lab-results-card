@@ -46,8 +46,8 @@ function parseRange(text) {
 /** @param {Row} row @returns {string} the value and flag as the editor shows them */
 export const valueText = (row) => (row.value ? [row.value.text, row.flag].filter(Boolean).join(' ') : '');
 
-/** @returns {{value:import('./values.js').Value, flag:Flag|null}} @throws {Error} unless all of the text is a result of this test */
-function readValue(text, entry) {
+/** @param {string} text @param {DictEntry|null} entry @returns {{value:import('./values.js').Value, flag:Flag|null}} @throws {Error} 'Not a value' unless all of the text is a result of this test */
+export function readValue(text, entry) {
   const t = text.trim();
   if (BLOOD_TYPES.has(entry?.id) && t && !isNoResult(t)) return { value: { kind: 'text', text: t }, flag: null };
   const span = entry?.category === 'Urine' && '' in entry.codes && t.match(/^(\d+\s*[-–]\s*\d+)(?:\s+([HLA]))?$/);

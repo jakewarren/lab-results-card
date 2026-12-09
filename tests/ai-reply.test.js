@@ -1,0 +1,213 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { fillRows, isSameTest, parseReply } from '../site/lib/ai-reply.js';
+import { linesPrompt } from '../site/lib/ai-prompt.js';
+import { runChecks } from '../site/lib/checks.js';
+import { readReport } from '../site/lib/report.js';
+import { addRow, confirmRow, editRow, excludeRow, statusOf } from '../site/lib/review-state.js';
+import { loadDict } from './helpers.js';
+
+const dict = await loadDict();
+const entryOf = (id) => dict.entries.find((e) => e.id === id);
+
+const HEADER = [[[40, 'Patient: DOE, JANE'], [300, 'DOB: 02/03/1985']], [[40, 'Collected: 01/20/2026']], [[40, 'Test'], [200, 'Result'], [330, 'Reference Range']]];
+const toCells = (line) => (typeof line === 'string' ? line.split('  ').map((str, i) => [[40, 200, 330][i], str]) : line);
+/** Each page is a copy of the report. A line is "NAME  value  range" or its cells. */
+const itemsOf = (...pages) => pages.flatMap((lines, p) => [...HEADER, ...lines.map(toCells), [[40, 'Page 1 of 1']]]
+  .flatMap((cells, i) => cells.map(([x, str]) => ({ page: p + 1, x, y: 100 + 12 * i, w: 5 * str.length, h: 8, str }))));
+const review = (items) => {
+  const report = readReport(items, dict);
+  return { report, rows: runChecks(report) };
+};
+const read = (...lines) => review(itemsOf(lines));
+const fill = ({ report, rows }, ...answers) => fillRows(report, rows, parseReply(JSON.stringify(answers)), dict);
+/** The first row after an answer for it. */
+const fillOne = (line, answer, ...others) => {
+  const page = read(...[line].flat(), ...others);
+  const { rows, filled } = fill(page, { row: page.rows[0].id, ...answer });
+  assert.deepEqual(filled, rows.filter((r, i) => r !== page.rows[i]).map((r) => r.id));
+  return rows[0];
+};
+const stays = (line, answer) => {
+  const page = read(line);
+  const { rows, filled } = fill(page, { row: page.rows[0].id, ...answer });
+  assert.deepEqual(filled, []);
+  assert.equal(rows[0], page.rows[0]);
+};
+
+const CHOL = 'CHOL, TOT  180  <200 mg/dL';
+const GOOD = { test: 'Cholesterol, total', value: '180', unit: 'mg/dL', range: '<200', flag: null };
+
+test('parseReply finds the list in whatever is pasted', () => {
+  const one = '[{"row": "0:3", "test": "Glucose", "value": 88, "unit": null}]';
+  const two = one.replace('0:3', '0:4');
+  const answer = { row: '0:3', name: '', test: 'Glucose', value: '88', unit: '', range: '', flag: '', collected: '' };
+  for (const text of [one, `Here you go [as asked]:\n\`\`\`json\n${one}\n\`\`\`\nAnything else [y/n]?`, one.replaceAll('"', '”'), one.replace('}]', '},]'), `{"results": ${one}}`]) {
+    assert.deepEqual(parseReply(text), [answer], text);
+  }
+  assert.deepEqual(parseReply(`${one}\nPart 2:\n${two}`), [answer, { ...answer, row: '0:4' }]);
+  assert.deepEqual(parseReply('[{"row": " 0:3 ", "name": "SO-CALLED “X” [A]", "flag": "[H]"}]'), [{ ...answer, name: 'SO-CALLED “X” [A]', test: '', value: '', flag: '[H]' }]);
+  assert.deepEqual(parseReply(`${linesPrompt(read(CHOL).rows, dict)}\n${one}`), [answer]);
+});
+
+test('parseReply tells no answer from half of one', () => {
+  const one = '[{"row": "0:3", "value": "88"}]';
+  for (const text of ['', 'I can’t help with that.', '{"a": 1}', '[]', '[1, 2]', linesPrompt(read(CHOL).rows, dict)]) assert.throws(() => parseReply(text), { message: 'Not a list' }, text);
+  for (const text of ['[{"row": "0:3", "value": "88"}, {"row": "0:4", "val', `${one}\n[{"row": "0:4"`, `${linesPrompt([], dict)}\n[{"row": "0:4"`]) assert.throws(() => parseReply(text), { message: 'Cut off' }, text);
+});
+
+test('isSameTest allows abbreviations only', () => {
+  const same = (printed, id) => isSameTest(printed, entryOf(id));
+  for (const [printed, id] of [
+    ['CHOL, TOT', 'cholesterol-total'], ['ALK PHOS', 'alkaline-phosphatase'], ['GLUCOSE, SERUM', 'glucose'], ['HDL CHOL', 'hdl-cholesterol'], ['FERRITIN LEVEL', 'ferritin'],
+    ['MAG, RBC', 'magnesium-rbc'], ['BUN/CREAT RATIO', 'bun-creatinine-ratio'],
+  ]) assert.equal(same(printed, id), true, printed);
+  for (const [printed, id] of [
+    ['TESTOSTERONE', 'testosterone-free'], ['MAGNESIUM', 'magnesium-rbc'], ['CALCIUM, IONIZED', 'calcium'], ['PHOS', 'alkaline-phosphatase'], ['T3', 't3-free'],
+    ['HGB', 'hemoglobin'], ['EPA/ARACHIDONIC ACID RATIO', 'arachidonic-acid-epa-ratio'],
+  ]) assert.equal(same(printed, id), false, printed);
+  for (const printed of ['', 'SERUM, TOTAL']) assert.equal(dict.entries.some((e) => isSameTest(printed, e)), false, printed);
+});
+
+test('a good answer gives a row that the page could read its test', () => {
+  const page = read(CHOL, 'FERRITIN  48  16-232 ng/mL');
+  const [parsed, ferritin] = page.rows;
+  assert.equal(statusOf(parsed), 'unrecognized');
+  const { rows, filled } = fill(page, { row: parsed.id, ...GOOD });
+  assert.deepEqual(rows[0], { ...parsed, entry: entryOf('cholesterol-total'), origin: 'ai', issues: [] });
+  assert.equal(rows[0].name, 'CHOL, TOT');
+  assert.equal(statusOf(rows[0]), 'ok');
+  assert.equal(rows[1], ferritin);
+  assert.deepEqual(filled, [parsed.id]);
+});
+
+test('what the page read itself is kept, and an answer that differs needs a check', () => {
+  const [parsed] = read(CHOL).rows;
+  const issues = (change) => {
+    const row = fillOne(CHOL, { ...GOOD, ...change });
+    assert.deepEqual([row.value, row.unit, row.range, row.flag], [parsed.value, 'mg/dL', parsed.range, null]);
+    return row.issues;
+  };
+  for (const change of [{ value: '4.7' }, { value: '<180' }, { unit: 'mmol/L' }, { range: '<240' }, { range: 'see note' }, { flag: '*' }]) assert.deepEqual(issues(change), ['check-ai'], JSON.stringify(change));
+  for (const change of [{ value: null, unit: null, range: null }, { value: 180, unit: 'MG/DL (calc)', range: '< 200 mg/dL' }]) assert.deepEqual(issues(change), [], JSON.stringify(change));
+  assert.deepEqual(fillOne('CHOL, TOT  240 H  <200 mg/dL', { ...GOOD, value: '240 H' }).issues, []);
+});
+
+test('without a test that fits the name, a check or no change', () => {
+  const line = 'ZORBLAX INDEX  6.1  5.0-9.0 %';
+  const row = fillOne(line, { test: 'Hematocrit', value: '6.1', unit: '%', range: '5.0-9.0' });
+  assert.deepEqual([row.entry.id, ...row.issues], ['hematocrit', 'check-ai']);
+  for (const name of [null, 'Zorblax index']) stays(line, { test: name, value: '6.1' });
+});
+
+test('anything taken from the answer needs a check', () => {
+  const COLUMNS = [[40, 'Test'], [200, '01/10/2025'], [260, '01/20/2026'], [330, 'Reference Range']];
+  const page = read(COLUMNS, [[40, 'GLUCOSE'], [200, '91'], [260, '88'], [330, '65-99 mg/dL']]);
+  assert.deepEqual(page.rows[0].issues, ['not-read']);
+  const [older] = fill(page, { row: page.rows[0].id, test: 'Glucose', value: '91', unit: 'mg/dL', range: '65-99' }).rows;
+  assert.deepEqual([older.value.number, older.unit, older.range, older.origin, ...older.issues], [91, 'mg/dL', { text: '65-99', low: 65, high: 99 }, 'ai', 'check-ai']);
+  assert.equal(statusOf(older), 'attention');
+
+  const remark = fillOne('HEPATITIS C ANTIBODY  HEMOLYZED', { test: 'Hepatitis C antibody', value: 'HEMOLYZED' });
+  assert.deepEqual([remark.value.text, ...remark.issues], ['HEMOLYZED', 'check-ai']);
+  const noUnit = fillOne('CHOL, TOT  180', GOOD);
+  assert.deepEqual([noUnit.unit, noUnit.range.text, ...noUnit.issues], ['mg/dL', '<200', 'check-ai']);
+});
+
+test('the page\'s value has to suit the test', () => {
+  stays('ALBUM  4.O  3.6-5.1 g/dL', { test: 'Albumin', value: '4.0', unit: 'g/dL' });
+  stays('GLUC  HEMOLYZED  65-99 mg/dL', { test: 'Glucose', value: 'HEMOLYZED' });
+  assert.deepEqual(fillOne('HEP C ANTIBODY  HEMOLYZED  NON-REACTIVE', { test: 'Hepatitis C antibody', value: 'HEMOLYZED' }).issues, ['check-ai']);
+});
+
+const LOST = 'HEPATITIS C ANTIBODY  HEMOLYZED';
+
+test('flags and values of a row that wasn\'t read', () => {
+  const answered = (value, flag) => {
+    const row = fillOne('GLUCOSE  HEMOLYZED', { test: 'Glucose', value, unit: 'mg/dL', flag });
+    return [row.value.text, row.flag, row.issues.includes('check-ai')];
+  };
+  for (const flag of ['H', '[H]', '(H)', 'HH', 'High']) assert.deepEqual(answered('105', flag), ['105', 'H', true], flag);
+  assert.deepEqual(answered('50', 'Low'), ['50', 'L', true]);
+  assert.deepEqual(answered('105', 'Abnormal'), ['105', 'A', true]);
+  assert.deepEqual(answered('105', '*'), ['105', null, true]);
+  assert.deepEqual(answered('105 H', 'H'), ['105', 'H', true]);
+  for (const value of [null, 'SEE NOTE', 'HEMOLYZED', '105 mg/dL', '1O5']) stays('GLUCOSE  HEMOLYZED', { test: 'Glucose', value, unit: 'mg/dL' });
+});
+
+test('a row that wasn\'t read keeps the test that the page found', () => {
+  const row = fillOne(LOST, { test: 'Hepatitis A IgM antibody', value: 'NON-REACTIVE' });
+  assert.deepEqual([row.entry.id, row.value.text, ...row.issues], ['hepatitis-c-antibody', 'NON-REACTIVE', 'check-ai', 'not-in-pdf']);
+});
+
+test('a name that may be another test\'s needs a check', () => {
+  const creatinine = (...others) => fillOne('CREAT  1.1  0.6-1.3 mg/dL', { test: 'Creatinine', value: '1.1', unit: 'mg/dL', range: '0.6-1.3' }, ...others).issues;
+  assert.deepEqual(creatinine(), []);
+  for (const heading of ['URINALYSIS, COMPLETE', 'MICROALBUMIN, RANDOM']) assert.deepEqual(creatinine([[30, heading]]), ['check-ai'], heading);
+  for (const name of ['Selenium', 'Selenium, blood']) assert.deepEqual(fillOne('SELEN  110  ug/L', { test: name, value: '110', unit: 'ug/L' }).issues, ['check-ai'], name);
+});
+
+test('a test that is on the card twice', () => {
+  const OTHER = 'TOTAL CHOLESTEROL  180  <200 mg/dL';
+  const two = read(CHOL, OTHER);
+  const answer = { row: two.rows[0].id, ...GOOD };
+  const { rows } = fill(two, answer);
+  assert.deepEqual(rows[0].issues, ['duplicate']);
+  assert.equal(rows[1], two.rows[1]);
+  assert.deepEqual(fill({ ...two, rows: [two.rows[0], excludeRow(two.rows[1])] }, answer).rows[0].issues, []);
+
+  const copies = review(itemsOf([CHOL], [OTHER]));
+  const lost = copies.rows.find((r) => !r.entry);
+  assert.equal(copies.rows.find((r) => r.entry).copy, 1 - lost.copy);
+  const filled = fill(copies, { ...answer, row: lost.id }).rows;
+  assert.deepEqual(filled.map((r) => r.issues), copies.rows.map((r) => (r === lost ? ['duplicate'] : [])));
+
+  const twice = read(CHOL, 'CHOLEST, TOTAL  190  <200 mg/dL');
+  const both = fill(twice, ...twice.rows.map((r) => ({ row: r.id, test: GOOD.test })));
+  assert.deepEqual(both.rows.map((r) => r.issues), [['duplicate'], ['duplicate']]);
+  // Another day is another result.
+  const days = read(CHOL, [[30, 'LIPID PANEL Collected: 01/23/2026']], OTHER);
+  assert.deepEqual(fill(days, { ...answer, row: days.rows[0].id }).rows[0].issues, []);
+});
+
+test('the answer still fits after the same PDF was read again', () => {
+  const items = itemsOf([CHOL, 'ZORBLAX INDEX  6.1  5.0-9.0 %', LOST]);
+  const [before, after] = [review(items), review(items)];
+  const answers = before.rows.map((r, i) => ({ row: r.id, ...[GOOD, { test: null }, { test: 'Hepatitis C antibody', value: 'NEGATIVE' }][i] }));
+  assert.deepEqual(fill(after, ...answers), fill(before, ...answers));
+  assert.deepEqual(fill(after, ...answers).filled, [answers[0].row, answers[2].row]);
+});
+
+test('nothing from another report\'s answer is ready', () => {
+  const page = read(CHOL, 'CREAT  1.1  0.6-1.3 mg/dL', 'ZORBLAX INDEX  6.1  5.0-9.0 %', LOST);
+  const foreign = [
+    { test: 'Cholesterol, total', value: '201', unit: 'mg/dL', range: '<200', flag: 'H' }, { test: 'Ferritin', value: '48', unit: 'ng/mL', range: '16-232' },
+    { test: 'Hematocrit', value: '41', unit: '%', range: '38-50' }, { test: 'TSH', value: '1.2', unit: 'mIU/L', range: '0.4-4.5' },
+  ];
+  const { rows, filled } = fill(page, ...foreign.map((a, i) => ({ row: page.rows[i].id, ...a })));
+  assert.ok(filled.length >= 3);
+  assert.deepEqual(rows.map(statusOf).filter((s) => s === 'ok'), []);
+});
+
+test('rows that the member or the page has settled stay', () => {
+  const page = read(CHOL, 'ZORBLAX INDEX  6.1  5.0-9.0 %', 'FERRITIN  48  16-232 mmol/L', 'SODIUM  140  135-146 mmol/L');
+  const [chol, zorblax, ferritin, sodium] = page.rows;
+  const rows = addRow([editRow(chol, { entry: entryOf('cholesterol-total'), value: '181' }), excludeRow(zorblax), confirmRow(ferritin), sodium], { entry: entryOf('zinc'), value: '80', unit: 'ug/dL', range: '' });
+  const after = fill({ ...page, rows }, ...rows.map((r) => ({ row: r.id, ...GOOD })));
+  assert.deepEqual(after.filled, []);
+  after.rows.forEach((r, i) => assert.equal(r, rows[i]));
+});
+
+test('of two answers for one row, the first counts and needs a check', () => {
+  const page = read(CHOL);
+  const [{ id }] = page.rows;
+  const { rows, filled } = fill(page, { row: id, ...GOOD }, { row: id, ...GOOD, test: 'Ferritin' });
+  assert.deepEqual([rows[0].entry.id, ...rows[0].issues], ['cholesterol-total', 'check-ai']);
+  assert.deepEqual(filled, [id]);
+});
+
+test('what the page had doubts about stays in doubt', () => {
+  const page = read([[40, 'CHOL, TOT'], [200, '180'], [260, '175'], [330, '<200 mg/dL']]);
+  assert.deepEqual(page.rows[0].issues, ['unclear-layout']);
+  assert.deepEqual(fill(page, { row: page.rows[0].id, test: GOOD.test }).rows[0].issues, ['unclear-layout']);
+});

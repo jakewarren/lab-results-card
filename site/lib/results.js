@@ -10,13 +10,15 @@ import {
 /** @typedef {import('./values.js').Flag} Flag */
 /** @typedef {import('./dictionary.js').DictEntry} DictEntry */
 
-/** @typedef {'not-in-pdf'|'unit-unexpected'|'copies-disagree'|'flag-vs-range'|'duplicate'|'unclear-layout'|'not-read'} Issue */
+/** @typedef {'not-in-pdf'|'unit-unexpected'|'copies-disagree'|'flag-vs-range'|'duplicate'|'unclear-layout'|'not-read'|'check-ai'} Issue
+ *  check-ai = the member's AI read it, and the page couldn't confirm it. */
 /** @typedef {{id:string, name:string, entry:DictEntry|null, value:Value|null, unit:string, range:Range|null,
  *   flag:Flag|null, collected:string|null, copy:number, rawText:string,
- *   issues:Issue[], origin:'parser'|'edited'|'added', confirmed:boolean, excluded:boolean}} Row
+ *   issues:Issue[], origin:'parser'|'ai'|'edited'|'added', confirmed:boolean, excluded:boolean}} Row
  *  value null = the lab gave no result (SEE NOTE etc.), or it couldn't be read (issue not-read); entry null = not recognized;
  *  unit = UCUM if known else as printed, "" if none;
- *  collected = null unless another date is printed above it (the report's collected applies otherwise). */
+ *  collected = null unless another date is printed above it (the report's collected applies otherwise);
+ *  origin ai = the member's AI gave the test or the result. */
 
 /** @typedef {{kind?:string, from:number, to:number}} Span one column, from its label to the next */
 /** @typedef {{test?:number, value?:number, outOfRange?:number, range?:number, units?:Span, others?:Span[], isUnclear?:boolean, hasUnknown?:boolean}} Columns
@@ -74,6 +76,8 @@ const URINE_BLOOD = /^ha?emolyzed\W+(trace|small|moderate|large|\d\+)\W*$/i;
 // What labs print about the specimen instead of a result.
 const REMARK = new RegExp('^((\\w+ly|gross) )?(ha?emoly(zed|sis)|lipemi[ac]|icter(ic|us)|clotted|contaminated|leak(ed|ing)|spilled|thawed|stored|lost|expired'
   + '|(mis|un)label+ed|unsuitable|unacceptable|rejected|invalid|error|comment)\\b|\\b(specimen|sample|tube|insufficient|stability|too old)\\b', 'i');
+/** @param {string} text of a value @param {DictEntry} entry @returns {boolean} whether it is about the specimen instead of a result of this test */
+export const isRemark = (text, entry) => REMARK.test(text) && !(entry.id === 'urine-blood' && URINE_BLOOD.test(text));
 // What tables that explain several results call their lines: "Past infection  Negative  Positive". A test's name goes on: "IMMUNE STATUS".
 const STATE = new RegExp('^((no|not|never|early|late|primary|acute(ly)?|chronic(ally)?|current|recent|past|previous(ly)?|prior|natural|resolved)\\b.*)?'
   + '\\b(infect(ion|ed)|immun(e|ity)|susceptible|carrier|vaccinated|exposure|exposed|recovered|convalescent|reactivation)(?=$| (by|due|from|after|or)\\b| ?\\([<>\\d])', 'i');
@@ -140,8 +144,8 @@ const isCode = (cell) => /^0\d$/.test(cell.text.trim());
 const isNumber = (cell) => /quantity|censored/.test(parseValueCell(cell.text)?.value.kind);
 const isKnownUnit = (unit) => UCUM_UNITS.has(unit) || /^\S+\/\S+$/.test(unit);
 
-/** @param {Cell} cell @returns {Flag|null} */
-const readFlag = ({ text }) => isFlagToken(text) ?? (/^(high|low|abnormal)$/i.test(text.trim()) ? text.trim()[0].toUpperCase() : null);
+/** @param {{text:string}} cell @returns {Flag|null} */
+export const readFlag = ({ text }) => isFlagToken(text) ?? (/^(high|low|abnormal)$/i.test(text.trim()) ? text.trim()[0].toUpperCase() : null);
 
 /** Whether a cell is a range. Words of up to 3 letters are lab codes. */
 function isRange(cell) {
@@ -537,8 +541,8 @@ export function findResults(lines, dict, { copy = 0, collected: reportDate = lin
     const isPattern = entry?.id === 'ldl-pattern' && /^a\/b$/i.test(value?.text);
     const isGarbled = isText && !words && !parseValueCell(cell.text) && !SPAN.test(value.text)
       && (hasNumbers(range.range) || !(range.range || '' in entry.codes) || !(isPlus || isPattern || /[a-z]{3}/i.test(value.text)) || /\.\s*$/.test(value.text));
-    const isRemark = entry && value?.kind === 'text' && REMARK.test(value.text) && !(entry.id === 'urine-blood' && URINE_BLOOD.test(value.text));
-    const isUnread = isRemark || isOtherWord || isGarbled || (!value && (!cell || isUnclear));
+    const isNoValue = entry && value?.kind === 'text' && isRemark(value.text, entry);
+    const isUnread = isNoValue || isOtherWord || isGarbled || (!value && (!cell || isUnclear));
     if (isUnread) [value, flag] = [null, null];
     const own = heading?.collected ?? null;
     // A heading's date that doesn't exist leaves the row with the report's.
