@@ -23,6 +23,9 @@ export const needsAttention = (row) => ['attention', 'unrecognized'].includes(st
 /** @param {Row} row @returns {boolean} whether the card can't use it as it is, so that it's added rather than edited */
 export const isMissing = (row) => ['unrecognized', 'skipped'].includes(statusOf(row)) || row.issues.includes('not-read');
 
+/** @param {Row} row @returns {boolean} whether the page couldn't read or recognize it, and it still blocks the card */
+export const isUnread = (row) => isMissing(row) && needsAttention(row);
+
 /** @param {string} low @param {string} high @returns {string} text for parseRangeCell */
 export function rangeText(low, high) {
   low = low.trim();
@@ -91,7 +94,7 @@ export const excludeRow = (row) => ({ ...row, excluded: true });
 export const includeRow = (row) => ({ ...row, excluded: false });
 
 /** @param {Row[]} rows @returns {Row[]} */
-export const excludeUnread = (rows) => rows.map((r) => (isMissing(r) && needsAttention(r) ? excludeRow(r) : r));
+export const excludeUnread = (rows) => rows.map((r) => (isUnread(r) ? excludeRow(r) : r));
 
 /** @param {Row[]} rows @param {Fields & {entry:DictEntry|null, value:string, unit:string, range:string}} f @returns {Row[]} @throws {Error} */
 export function addRow(rows, f) {

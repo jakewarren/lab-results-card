@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  statusOf, needsAttention, isMissing, valueText, editRow, confirmRow, excludeRow, includeRow, excludeUnread, addRow, rangeText, editCollected, canCreateCard, cardRows,
+  statusOf, needsAttention, isMissing, isUnread, valueText, editRow, confirmRow, excludeRow, includeRow, excludeUnread, addRow, rangeText, editCollected, canCreateCard, cardRows,
 } from '../site/lib/review-state.js';
 import { parseRangeCell } from '../site/lib/values.js';
 import { buildBundle } from '../site/lib/fhir.js';
@@ -272,4 +272,9 @@ test('excludeUnread', () => {
   const rows = [row({ entry: null }), row({ value: null, issues: ['not-read'] }), row(), row({ value: null })];
   assert.deepEqual(excludeUnread(rows).map(statusOf), ['excluded', 'excluded', 'ok', 'skipped']);
   assert.deepEqual(rows.map((r) => r.excluded), [false, false, false, false]);
+});
+
+test('isUnread is true for a row that is missing and needs attention', () => {
+  const rows = [row({ entry: null }), row({ value: null, issues: ['not-read'] }), row({ value: null }), row(), row({ entry: null, excluded: true })];
+  assert.deepEqual(rows.map(isUnread), [true, true, false, false, false]);
 });
