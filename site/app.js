@@ -115,7 +115,7 @@ async function createCard() {
   try {
     const { patient, collected, rows } = state;
     // signCard only takes https, which a local preview doesn't have.
-    const iss = location.protocol === 'https:' ? new URL('.', location.href).href.replace(/\/$/, '') : 'https://example.org/lab-results-card';
+    const iss = location.protocol === 'https:' ? new URL('.', location.href).href.replace(/\/$/, '') : 'https://jakewarren.github.io/lab-results-card';
     const { jws } = await signCard({ bundle: buildBundle({ patient, collected, rows: cardRows(rows) }), iss, nbf: Math.floor(Date.now() / 1000) });
     if (own !== run) return;
     const link = document.createElement('a');

@@ -58,6 +58,6 @@ const cards = {
 
 mkdirSync('out', { recursive: true });
 for (const [id, [collected, rows]] of Object.entries(cards)) {
-  const { jws } = await signCard({ bundle: buildBundle({ patient, collected, rows }), iss: 'https://example.org/lab-results-card', nbf: Math.floor(Date.now() / 1000) });
+  const { jws } = await signCard({ bundle: buildBundle({ patient, collected, rows }), iss: 'https://jakewarren.github.io/lab-results-card', nbf: Math.floor(Date.now() / 1000) });
   writeFileSync(`out/test-card-${id}.smart-health-card`, cardFileText(jws));
 }
