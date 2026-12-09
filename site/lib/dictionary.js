@@ -1,10 +1,10 @@
 /** @typedef {{id:string, name:string, category:string, codes:Record<string,string>, aliases:string[], context?:string}} DictEntry
  *  codes: UCUM unit → LOINC; key "" = no unit / qualitative; first key is the default. */
 
-/** Uppercase, punctuation to spaces (keeps %), trailing CALC/CALCULATED dropped.
+/** Uppercase, punctuation to spaces (keeps %), trailing CALC/CALCULATED dropped, except for osmolality: calculated, it is another test.
  *  A + between words becomes PLUS: "EPA+DPA+DHA" is one test, the lines "EPA", "DPA" and "DHA" are three. */
 export function normalizeName(text) {
-  return text.toUpperCase().replace(/\b\s*\+\s*\b/g, ' PLUS ').replace(/[^A-Z0-9%]+/g, ' ').trim().replace(/ (CALC|CALCULATED)$/, '');
+  return text.toUpperCase().replace(/\b\s*\+\s*\b/g, ' PLUS ').replace(/[^A-Z0-9%]+/g, ' ').trim().replace(/^(?!OSMOLALITY )(.+) (CALC|CALCULATED)$/, '$1');
 }
 
 /** @param {{tests: DictEntry[]}} data */
@@ -21,7 +21,8 @@ export function createDictionary(data) {
     // These headings are about urine without saying so. Any other test there may be from blood, below a heading that was missed.
     if (/^(ALBUMIN|CREATININE)$/.test(bare) && / MICROALB| ALBUMIN CREATININE RATIO /.test(` ${normalizeName(context)} `)) context = 'URINE';
     // Whole words: "IGG4" is not IgG. URIN is the start of one: "DURING" is not urine. A name can say it too: "SODIUM, RANDOM URINE".
-    const inContext = (key) => ` ${normalizeName(`${context} ${name}`)} `.includes(key === 'URIN' ? ' URIN' : ` ${key} `);
+    const place = ` ${normalizeName(`${context} ${name}`).replace(/\bRED BLOOD CELLS?\b/g, 'RBC')} `;
+    const inContext = (key) => place.includes(key === 'URIN' ? ' URIN' : ` ${key} `);
     // Under a urine heading a bare "CREATININE" is urine: never fall back to the blood test.
     const fits = cands.filter((e) => !inContext('URIN') || /urine/i.test(e.name));
     return fits.find((e) => e.context && inContext(normalizeName(e.context))) ?? fits.find((e) => !e.context) ?? null;

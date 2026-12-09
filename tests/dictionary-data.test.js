@@ -372,6 +372,24 @@ test("longer names aren't the shorter test", () => {
   assert.equal(serum, undefined, 'a unit of red cells is never serum folate');
 });
 
+test('calculated osmolality is not the measured test', () => {
+  const dict = createDictionary(load());
+  for (const n of ['OSMOLALITY (CALC)', 'OSMOLALITY, CALCULATED']) assert.equal(dict.match(n), null, n);
+  assert.equal(dict.match('OSMOLALITY')?.id, 'osmolality-serum');
+  assert.equal(dict.match('LDL-CHOLESTEROL (CALC)')?.id, 'ldl-cholesterol');
+});
+
+test('magnesium and folate under a red cell heading are the red cell tests', () => {
+  const dict = createDictionary(load());
+  for (const [name, serum, red] of [['MAGNESIUM', 'magnesium', 'magnesium-rbc'], ['FOLATE', 'folate', 'folate-rbc']]) {
+    for (const cells of ['RBC', 'RED BLOOD CELL', 'RED BLOOD CELLS']) {
+      assert.equal(dict.match(name, `${name}, ${cells}`)?.id, red, `${name} under ${cells}`);
+    }
+    for (const heading of ['', 'CBC (INCLUDES DIFF/PLT)']) assert.equal(dict.match(name, heading)?.id, serum, `${name} under "${heading}"`);
+    for (const n of [`${name}, RBC`, `${name}, red blood cell`]) assert.equal(dict.match(n)?.id, red, n);
+  }
+});
+
 test('percentages and counts of blood cells get different codes', () => {
   const dict = createDictionary(load());
   for (const [percent, count] of [
