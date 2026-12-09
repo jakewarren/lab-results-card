@@ -672,6 +672,27 @@ test('the report header comes from the primary copy, or else from another one', 
   assert.deepEqual([named.patient, named.copies], [{ family: 'Doe', given: ['Jane'], birthDate: '1985-02-03' }, 2]);
 });
 
+test('a test without a result that may be the heading of the next row flags that row', () => {
+  const issues = (...lines) => [[HEADER, ...lines], lines].map((ls) => readParts(ls).rows.map((r) => [r.entry.id, ...r.issues].join(' ')));
+  const both = (...rows) => [rows, rows];
+  const MAGNESIUM = [[40, 'MAGNESIUM'], [200, '5.1'], [330, '4.0-6.4 mg/dL']];
+  const FOLATE = [[40, 'FOLATE'], [200, '450'], [330, '>280 ng/mL']];
+  assert.deepEqual(issues([[40, 'MAGNESIUM, RBC']], MAGNESIUM), both('magnesium-rbc not-read', 'magnesium unclear-layout'));
+  assert.deepEqual(issues([[40, 'FOLATE, RBC']], FOLATE), both('folate-rbc not-read', 'folate unclear-layout'));
+
+  // Another test that lost its result says nothing about the next one, whatever the panel is.
+  assert.deepEqual(issues([[40, 'FERRITIN']], MAGNESIUM), both('ferritin not-read', 'magnesium'));
+  assert.deepEqual(issues([[40, 'MAGNESIUM, RBC']], FOLATE), both('magnesium-rbc not-read', 'folate'));
+  assert.deepEqual(
+    issues([[40, 'URINALYSIS, COMPLETE Collected: 02/03/2026 04:05 PM UTC']], [[50, 'PH']], [[50, 'GLUCOSE'], [200, 'NEGATIVE'], [330, 'NEGATIVE']]),
+    both('urine-ph not-read', 'urine-glucose'),
+  );
+  assert.deepEqual(
+    issues([[40, 'CYSTATIN C'], [200, '1.1'], [330, '0.52-1.23 mg/L']], [[40, 'SODIUM']], [[40, 'eGFR'], [200, '88'], [330, '> OR = 60 mL/min/1.73m2']]),
+    both('cystatin-c', 'sodium not-read', 'egfr-cystatin-c'),
+  );
+});
+
 test('readReport with no text', () => {
   assert.deepEqual(readReport([], dict), {
     patient: null, collected: null, rows: [], otherRows: [], copies: 0, primaryIsQuest: false, otherReports: 0, hasText: false, pdfText: '',

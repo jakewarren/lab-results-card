@@ -543,10 +543,14 @@ export function findResults(lines, dict, { copy = 0, collected: reportDate = lin
     const own = heading?.collected ?? null;
     // A heading's date that doesn't exist leaves the row with the report's.
     const isDateUnclear = value && (isBack || (own ? !isSameDate(own, lastDate) : !isReportDate(lastDate) || hasCollected(heading?.text ?? '')));
+    // "MAGNESIUM, RBC" without a result, right above "MAGNESIUM", may be its heading. Most names say nothing about the next test.
+    const above = rowOf.get(lines[i - 1]);
+    const headed = entry && blank.has(above) && dict.match(name, above.name);
+    const isMaybeHeaded = headed && headed !== entry && headed !== dict.match(name);
     addRow({
       name, entry, value, unit, range: range.range, flag, collected: currentDate(),
       rawText: lines.slice(i, i + used).map((l) => l.text).join('\n'),
-      issues: isUnread ? ['not-read'] : needsCheck || isDateUnclear ? ['unclear-layout'] : [],
+      issues: isUnread ? ['not-read'] : needsCheck || isDateUnclear || isMaybeHeaded ? ['unclear-layout'] : [],
     });
     if (!hasText && isUnread) blank.add(rows.at(-1));
     if (entry) {
