@@ -1,3 +1,4 @@
+import { normalizeName } from './dictionary.js';
 import { isDatedLike, isSameDate } from './values.js';
 
 /** @typedef {import('./results.js').Row} Row */
@@ -41,6 +42,10 @@ export function runChecks(report) {
   const pdf = squash(report.pdfText);
   const day = (r) => r.collected ?? report.collected;
   const about = (a, b, same = sameCollection) => a.value && a.entry?.id === b.entry?.id && same(day(a), day(b));
+  const lost = [...report.rows, ...report.otherRows].filter((r) => r.entry && r.issues.includes('not-read'));
+  const isNamed = (a, b) => normalizeName(a) === normalizeName(b);
+  // "MAGNESIUM, RBC" without a result may be the heading of a row "MAGNESIUM". Printed alike, the two are told apart by their panels.
+  const isMaybe = (row, o) => o.copy === row.copy && o.entry.id !== row.entry.id && !isNamed(o.name, row.name) && o.entry.aliases.some((a) => isNamed(a, row.name));
   return report.rows.map((row) => {
     const { entry, value } = row;
     if (!value) return { ...row, issues: [...row.issues] };
@@ -54,6 +59,7 @@ export function runChecks(report) {
       const status = rangeStatus(value, row.range);
       if (status && flagContradicts(row.flag, status)) found.push('flag-vs-range');
       if (report.rows.some((o) => o !== row && o.copy === row.copy && about(o, row, sameDraw))) found.push('duplicate');
+      if (lost.some((o) => isMaybe(row, o))) found.push('unclear-layout');
     }
     return { ...row, issues: [...row.issues, ...found.filter((i) => !row.issues.includes(i))] };
   });

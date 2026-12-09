@@ -1,6 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { rangeStatus, runChecks, unitIssue } from '../site/lib/checks.js';
+import { readReport } from '../site/lib/report.js';
+import { loadDict } from './helpers.js';
 
 const GLUCOSE = { id: 'glucose', codes: { 'mg/dL': '2345-7' } };
 const CREATININE = { id: 'creatinine', codes: { 'mg/dL': '2160-0' } };
@@ -122,6 +124,41 @@ test('duplicate', () => {
   assert.deepEqual(dup({}, { value: null }), [[], []]);
   assert.deepEqual(dup({ entry: null }, { entry: null }), [[], []]);
   assert.deepEqual(dup({}, { entry: CREATININE, unit: 'mg/dL' }), [[], []]);
+});
+
+test('a test without a result flags the rows that may be its result', async () => {
+  const dict = await loadDict();
+  const issues = (...lines) => runChecks(readReport(lines.flatMap((cells, i) => cells.map(([x, str]) => ({ page: 1, x, y: 100 + 12 * i, w: 5 * str.length, h: 8, str }))), dict))
+    .map((r) => [r.entry.id, ...r.issues].join(' '));
+  const COLLECTED = 'Collected: 02/03/2026 04:05 PM UTC';
+  const MAGNESIUM = [[40, 'MAGNESIUM'], [200, '5.1'], [330, '4.0-6.4 mg/dL']];
+  const FOLATE = [[40, 'FOLATE'], [200, '450'], [330, '>280 ng/mL']];
+  const FERRITIN = [[40, 'FERRITIN'], [200, '50'], [330, '16-232 ng/mL']];
+  const LOST = [[40, 'MAGNESIUM, RBC']];
+  assert.deepEqual(issues(LOST, MAGNESIUM), ['magnesium-rbc not-read', 'magnesium unclear-layout']);
+  assert.deepEqual(issues([[40, 'FOLATE, RBC']], FOLATE), ['folate-rbc not-read', 'folate unclear-layout']);
+  assert.deepEqual(issues(LOST, [[40, COLLECTED]], MAGNESIUM), ['magnesium-rbc not-read', 'magnesium unclear-layout']);
+  assert.deepEqual(issues(LOST, FERRITIN, MAGNESIUM), ['magnesium-rbc not-read', 'ferritin', 'magnesium unclear-layout']);
+  assert.deepEqual(
+    issues([[40, 'CREATININE'], [200, '0.8'], [330, '0.5-1.1 mg/dL']], FERRITIN, [[40, 'CREATININE, RANDOM URINE']]),
+    ['creatinine unclear-layout', 'ferritin', 'urine-creatinine not-read'],
+  );
+
+  assert.deepEqual(issues([[40, 'FERRITIN']], MAGNESIUM), ['ferritin not-read', 'magnesium']);
+  assert.deepEqual(issues(LOST, FOLATE), ['magnesium-rbc not-read', 'folate']);
+  // Printed alike, the lost one has its own place.
+  assert.deepEqual(
+    issues([[40, 'GLUCOSE'], [200, '88'], [330, '65-99 mg/dL']], FERRITIN, [[40, `URINALYSIS, COMPLETE ${COLLECTED}`]], [[50, 'GLUCOSE']], [[50, 'PH'], [200, '6.0'], [330, '5.0-8.0']]),
+    ['glucose', 'ferritin', 'urine-glucose not-read', 'urine-ph'],
+  );
+});
+
+test('a test without a result flags only rows of its own copy', () => {
+  const lost = row({ name: 'GLUCOSE, RANDOM URINE', entry: { id: 'urine-glucose', codes: {}, aliases: ['Glucose'] }, value: null, issues: ['not-read'] });
+  assert.deepEqual(check([row(), lost]), [['unclear-layout'], ['not-read']]);
+  assert.deepEqual(check([row(), { ...lost, copy: 1 }]), [[], ['not-read']]);
+  // A row from another copy: that copy's lost test may have its result in the first one, and then it's only in otherRows.
+  assert.deepEqual(check([other()], { otherRows: [{ ...lost, copy: 1 }] }), [['unclear-layout']]);
 });
 
 test('keeps what the parser found and does not change its input', () => {
