@@ -51,6 +51,13 @@ test('parseReply finds the list in whatever is pasted', () => {
   assert.deepEqual(parseReply(`${linesPrompt(read(CHOL).rows, dict)}\n${one}`), [answer]);
 });
 
+test('parseReply allows for what phones and chats add', () => {
+  const one = '[{"row": "0:3", "value": "88"}]';
+  assert.deepEqual(parseReply(one.replaceAll(' ', '\u00a0')), parseReply(one));
+  assert.deepEqual(parseReply(one.replace('0:3', '[0:3]')), parseReply(one));
+  assert.throws(() => parseReply(linesPrompt([], dict).replaceAll(' ', '\u00a0')), { message: 'Not a list' });
+});
+
 test('parseReply tells no answer from half of one', () => {
   const one = '[{"row": "0:3", "value": "88"}]';
   for (const text of ['', 'I can’t help with that.', '{"a": 1}', '[]', '[1, 2]', linesPrompt(read(CHOL).rows, dict)]) assert.throws(() => parseReply(text), { message: 'Not a list' }, text);
@@ -127,6 +134,7 @@ test('the page\'s value has to suit the test', () => {
   assert.deepEqual(fillOne('HEP C ANTIBODY  A POSITIVE  NON-REACTIVE', { test: 'Hepatitis C antibody' }).issues, ['check-ai']);
   const ratio = (value) => fillOne(`BUN/CREAT RATIO  ${value}  6-22`, { test: 'BUN/creatinine ratio', value }).issues;
   assert.deepEqual([ratio('16'), ratio('SEE BELOW')], [[], ['check-ai']]);
+  assert.deepEqual(ratio('SEE REPORT'), ['check-ai']);
 });
 
 test('flags and values of a row that wasn\'t read', () => {
@@ -153,6 +161,19 @@ test('a name that may be another test\'s needs a check', () => {
   for (const heading of ['URINALYSIS, COMPLETE', 'MICROALBUMIN, RANDOM']) assert.deepEqual(creatinine([[30, heading]]), ['check-ai'], heading);
   assert.deepEqual(fillOne('SELEN, SERUM  110  ug/L', { test: 'Selenium' }).issues, []);
   for (const name of ['Selenium', 'Selenium, blood']) assert.deepEqual(fillOne('SELEN  110  ug/L', { test: name, value: '110', unit: 'ug/L' }).issues, ['check-ai'], name);
+});
+
+test('calculated osmolality isn\'t the measured test', () => {
+  for (const name of ['SERUM OSMOLALITY (CALC)', 'OSMOLALITY, SERUM (CALC)']) {
+    assert.deepEqual(fillOne(`${name}  290  278-305 mOsm/kg`, { test: 'Osmolality, serum' }).issues, ['check-ai'], name);
+  }
+});
+
+test('a result that the report has somewhere below isn\'t read', () => {
+  for (const line of ['HEPATITIS C ANTIBODY  SEE BELOW  NON-REACTIVE', 'GLUCOSE  SEE BELOW  65-99 mg/dL']) {
+    assert.deepEqual(read(line).rows.map((r) => [r.value, statusOf(r), ...r.issues]), [[null, 'attention', 'not-read']], line);
+  }
+  assert.deepEqual(fillOne('HEP C ANTIBODY  SEE BELOW  NON-REACTIVE', { test: 'Hepatitis C antibody' }).issues, ['check-ai']);
 });
 
 test('a test from blood below a line about urine needs a check', () => {

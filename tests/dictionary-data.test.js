@@ -375,6 +375,7 @@ test("longer names aren't the shorter test", () => {
 test('calculated osmolality is not the measured test', () => {
   const dict = createDictionary(load());
   for (const n of ['OSMOLALITY (CALC)', 'OSMOLALITY, CALCULATED']) assert.equal(dict.match(n), null, n);
+  for (const n of ['SERUM OSMOLALITY (CALC)', 'OSMOLALITY, SERUM (CALC)']) assert.equal(dict.match(n), null, n);
   assert.equal(dict.match('OSMOLALITY')?.id, 'osmolality-serum');
   assert.equal(dict.match('LDL-CHOLESTEROL (CALC)')?.id, 'ldl-cholesterol');
 });

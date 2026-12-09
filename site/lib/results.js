@@ -73,10 +73,10 @@ const AMOUNT = new RegExp('^(none|nil|zero|few|some|several|many|mod(erate)?|occ
   + '|numerous|too numerous to count|innumerable|packed( field)?|full field|field full|loaded|tntc)( to (few|moderate|many))?$', 'i');
 // A result of blood in urine: "HEMOLYZED, TRACE".
 const URINE_BLOOD = /^ha?emolyzed\W+(trace|small|moderate|large|\d\+)\W*$/i;
-// What labs print about the specimen instead of a result.
+// What labs print instead of a result: something about the specimen, or that the result is somewhere else.
 const REMARK = new RegExp('^((\\w+ly|gross) )?(ha?emoly(zed|sis)|lipemi[ac]|icter(ic|us)|clotted|contaminated|leak(ed|ing)|spilled|thawed|stored|lost|expired'
-  + '|(mis|un)label+ed|unsuitable|unacceptable|rejected|invalid|error|comment)\\b|\\b(specimen|sample|tube|insufficient|stability|too old)\\b', 'i');
-/** @param {string} text of a value @param {DictEntry} entry @returns {boolean} whether it is about the specimen instead of a result of this test */
+  + '|(mis|un)label+ed|unsuitable|unacceptable|rejected|invalid|error|comment|see below)\\b|\\b(specimen|sample|tube|insufficient|stability|too old)\\b', 'i');
+/** @param {string} text of a value @param {DictEntry} entry @returns {boolean} whether it is printed instead of a result of this test */
 export const isRemark = (text, entry) => REMARK.test(text) && !(entry.id === 'urine-blood' && URINE_BLOOD.test(text));
 // What tables that explain several results call their lines: "Past infection  Negative  Positive". A test's name goes on: "IMMUNE STATUS".
 const STATE = new RegExp('^((no|not|never|early|late|primary|acute(ly)?|chronic(ally)?|current|recent|past|previous(ly)?|prior|natural|resolved)\\b.*)?'

@@ -37,11 +37,14 @@ function readLists(text) {
 /** Reads what the member pasted: the answer alone, or the whole chat.
  *  @param {string} text @returns {Answer[]} @throws {Error} 'Not a list' or 'Cut off' */
 export function parseReply(text) {
+  const plain = text.replace(/[\u00a0\u202f]/g, ' ');
   // Phones make quotes curly. Inside a name they are the lab's own.
-  const found = readLists(text) ?? readLists(text.replace(/[“”]/g, '"'));
+  const found = readLists(plain) ?? readLists(plain.replace(/[“”]/g, '"'));
   if (!found) throw new Error('Cut off');
   const answers = found.map((o) => Object.fromEntries(FIELDS.map((field) => [field, String(o?.[field] ?? '').trim()])))
-    .filter((a) => a.test !== EXAMPLE_TEST);
+    .filter((a) => a.test !== EXAMPLE_TEST)
+    // The text to copy shows the labels in brackets.
+    .map((a) => ({ ...a, row: a.row.replace(/^\[(.*)\]$/, '$1') }));
   if (!answers.length) throw new Error('Not a list');
   return answers;
 }
@@ -90,7 +93,7 @@ function isBelowUrine({ rawText }, { pdfText, rows, otherRows }) {
   });
 }
 
-/** Whether the value may be no result of its test. Where the range has numbers, "SEE BELOW" isn't one. @param {Row} row */
+/** Whether the value may be no result of its test. Where the range has numbers, "SEE REPORT" isn't one. @param {Row} row */
 const isOddText = ({ entry, value, range }) => value.kind === 'text'
   && (isRemark(value.text, entry) || ((range?.low ?? range?.high) !== undefined && !RESULT_WORD.test(value.text)));
 
