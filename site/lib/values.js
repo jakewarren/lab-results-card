@@ -15,6 +15,9 @@ const UNIT_MAP = {
   'nmol/l': 'nmol/L', 'mg/g': 'mg/g', '%': '%', 'miu/ml': 'm[IU]/mL', 'mcg/l': 'ug/L', '% by wt': '%',
   'angstrom': 'Ao', 'mcg/ml': 'ug/mL', 'ug/ml': 'ug/mL', 'pmol/l': 'pmol/L', 'um': 'umol/L', 'nmol/min/ml': 'nmol/min/mL',
   'ml/min': 'mL/min', 'mosm/kg': 'mosm/kg', 'mcg/g creat': 'ug/g{creat}', '% baseline': '%', 'u/ml': 'U/mL', 'ku/l': 'kU/L',
+  'sec': 's', 'seconds': 's', 'ng/l': 'ng/L', 'ng/ml/h': 'ng/mL/h', 'ng/ml/hr': 'ng/mL/h', 'ng/ml rbc': 'ng/mL{RBCs}', '/100 wbc': '/100{WBCs}',
+  // D-dimer in fibrinogen equivalent units or D-dimer units: about a factor of 2 apart.
+  'mg/l feu': 'mg/L{FEU}', 'mcg/ml feu': 'ug/mL{FEU}', 'ug/ml feu': 'ug/mL{FEU}', 'ng/ml feu': 'ng/mL{FEU}', 'ng/ml ddu': 'ng/mL{DDU}',
   // Antibody units: arbitrary units, phospholipid units, index values and titers.
   'au/ml': "[arb'U]/mL", 'units': "[arb'U]", 'gpl-u/ml': "[GPL'U]/mL", 'mpl-u/ml': "[MPL'U]/mL", 'apl-u/ml': "[APL'U]/mL",
   'ai': '{AI}', 'index': '{index}', 'titer': '{titer}',
@@ -33,6 +36,7 @@ const PRINTED_UNITS = {
   '[IU]/mL': 'IU/mL', 'u[IU]/mL': 'uIU/mL', 'm[IU]/L': 'mIU/L', 'm[IU]/mL': 'mIU/mL', '[IU]/L': 'IU/L',
   'mL/min/{1.73_m2}': 'mL/min/1.73m2', '10*3/uL': 'Thousand/uL', '10*6/uL': 'Million/uL', '/uL': 'cells/uL',
   '/[HPF]': '/HPF', '/[LPF]': '/LPF', 'ug/g{creat}': 'mcg/g creat', Ao: 'Angstrom',
+  s: 'sec', 'ng/mL{RBCs}': 'ng/mL RBC', '/100{WBCs}': '/100 WBC', 'mg/L{FEU}': 'mg/L FEU', 'ug/mL{FEU}': 'mcg/mL FEU', 'ng/mL{FEU}': 'ng/mL FEU', 'ng/mL{DDU}': 'ng/mL DDU',
   "[arb'U]/mL": 'AU/mL', "[arb'U]": 'units', "[GPL'U]/mL": 'GPL-U/mL', "[MPL'U]/mL": 'MPL-U/mL', "[APL'U]/mL": 'APL-U/mL',
   '{AI}': 'AI', '{index}': 'index', '{titer}': 'titer',
 };

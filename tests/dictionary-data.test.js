@@ -112,7 +112,9 @@ test('urine heading never matches a blood entry', () => {
 
 test('blood tests that are also measured in urine have a urine entry with the same units', () => {
   const dict = createDictionary(load());
-  for (const n of ['SODIUM', 'POTASSIUM', 'CHLORIDE', 'CREATININE', 'CALCIUM', 'UREA NITROGEN', 'BUN', 'UREA NITROGEN (BUN)', 'URIC ACID']) {
+  for (const n of [
+    'SODIUM', 'POTASSIUM', 'CHLORIDE', 'CREATININE', 'CALCIUM', 'UREA NITROGEN', 'BUN', 'UREA NITROGEN (BUN)', 'URIC ACID', 'MAGNESIUM', 'PHOSPHORUS', 'OSMOLALITY',
+  ]) {
     const blood = dict.match(n);
     const urine = dict.match(n, 'ELECTROLYTES, RANDOM URINE');
     assert.equal(urine?.context, 'URIN', n);
@@ -311,6 +313,85 @@ test("Function's tests are covered", () => {
   for (const [name, context, id] of [...names, ...IN_PANEL]) assert.equal(dict.match(name, context)?.id, id, name);
 });
 
+test("common tests outside Function's list are covered", () => {
+  const dict = createDictionary(load());
+  // The names of one line are one test.
+  const tests = {
+    'Metabolic & electrolytes': [['MAGNESIUM'], ['PHOSPHATE (AS PHOSPHORUS)', 'PHOSPHORUS'], ['ANION GAP'], ['OSMOLALITY', 'OSMOLALITY (SERUM)'], ['LACTIC ACID']],
+    'Liver & pancreas': [
+      ['BILIRUBIN, DIRECT'], ['BILIRUBIN, INDIRECT'], ['LD', 'LDH', 'LACTATE DEHYDROGENASE'], ['PREALBUMIN'], ['AMMONIA'], ['CERULOPLASMIN'],
+      ['ALPHA-1-ANTITRYPSIN, QUANT'],
+    ],
+    Thyroid: [['T3, TOTAL'], ['T4 (THYROXINE), TOTAL'], ['T3 UPTAKE'], ['FREE T4 INDEX (T7)'], ['CALCITONIN']],
+    'Blood count': [
+      ['PROTHROMBIN TIME', 'PT'], ['INR'], ['PARTIAL THROMBOPLASTIN TIME, ACTIVATED', 'APTT'], ['FIBRINOGEN ACTIVITY, CLAUSS'], ['D-DIMER, QUANTITATIVE'],
+      ['RETICULOCYTE COUNT'], ['BAND NEUTROPHILS'], ['METAMYELOCYTES'], ['IMMATURE GRANULOCYTES'], ['NUCLEATED RBC', 'NRBC'],
+    ],
+    Iron: [['TRANSFERRIN'], ['UIBC'], ['TOTAL IRON BINDING CAPACITY', 'TIBC']],
+    'Heart & lipids': [
+      ['CREATINE KINASE, TOTAL', 'CK, TOTAL'], ['NT-PROBNP'], ['B TYPE NATRIURETIC PEPTIDE (BNP)', 'BNP'], ['TROPONIN T, HIGH SENSITIVITY'],
+      ['DIRECT LDL', 'LDL DIRECT'], ['VLDL CHOLESTEROL'],
+    ],
+    'Diabetes & glucose': [['EAG (MG/DL)', 'ESTIMATED AVERAGE GLUCOSE'], ['EAG (MMOL/L)']],
+    Hormones: [['ACTH, PLASMA'], ['17-HYDROXYPROGESTERONE'], ['ALDOSTERONE'], ['PLASMA RENIN ACTIVITY'], ['BETA HCG', 'HCG, TOTAL, QN']],
+    'Vitamins & minerals': [
+      ['FOLATE, RBC'], ['VITAMIN B1 (THIAMINE), BLOOD'], ['VITAMIN B6, PLASMA'], ['VITAMIN C'], ['VITAMIN A', 'VITAMIN A (RETINOL)'],
+      ['VITAMIN E', 'VITAMIN E, ALPHA TOCOPHEROL'],
+    ],
+    'Inflammation & immunity': [['CEA'], ['CA 125'], ['CA 19-9'], ['AFP, TUMOR MARKER']],
+    Infections: [
+      ['HEPATITIS A IGM'], ['RPR (DX) W/REFL TITER', 'RPR (DX) W/REFL TITER AND CONFIRMATORY TESTING'],
+      ['CHLAMYDIA TRACHOMATIS RNA, TMA', 'CHLAMYDIA TRACHOMATIS RNA, TMA, UROGENITAL'],
+      ['NEISSERIA GONORRHOEAE RNA, TMA', 'NEISSERIA GONORRHOEAE RNA, TMA, UROGENITAL'],
+    ],
+    'Metals & toxins': [['LEAD, BLOOD'], ['LEAD (VENOUS)']],
+  };
+  const found = new Set();
+  for (const [category, lines] of Object.entries(tests)) {
+    for (const names of lines) {
+      const entry = dict.match(names[0]);
+      assert.equal(entry?.category, category, names[0]);
+      for (const n of names) assert.equal(dict.match(n), entry, n);
+      assert.ok(!found.has(entry), `${names[0]} is a test of its own`);
+      found.add(entry);
+    }
+  }
+});
+
+test("longer names aren't the shorter test", () => {
+  const dict = createDictionary(load());
+  for (const pair of [
+    ['MAGNESIUM', 'MAGNESIUM, RBC'], ['BILIRUBIN, DIRECT', 'BILIRUBIN, TOTAL'], ['T3, TOTAL', 'T3, FREE'], ['T4 (THYROXINE), TOTAL', 'T4, FREE'],
+    ['DIRECT LDL', 'LDL-CHOLESTEROL'], ['FOLATE, RBC', 'FOLATE, SERUM'],
+  ]) {
+    const [a, b] = pair.map((n) => Object.values(dict.match(n)?.codes ?? {}));
+    assert.ok(a.length && b.length && !a.some((c) => b.includes(c)), pair.join(' and '));
+  }
+  const [red, serum] = ['FOLATE, RBC', 'FOLATE, SERUM'].map((n) => dict.match(n).codes[normalizeUnit('ng/mL RBC')]);
+  assert.equal(red, '2283-0');
+  assert.equal(serum, undefined, 'a unit of red cells is never serum folate');
+});
+
+test('percentages and counts of blood cells get different codes', () => {
+  const dict = createDictionary(load());
+  for (const [percent, count] of [
+    ['RETICULOCYTE COUNT', 'RETICULOCYTE, ABSOLUTE'], ['BAND NEUTROPHILS', 'ABSOLUTE BAND NEUTROPHILS'], ['METAMYELOCYTES', 'ABSOLUTE METAMYELOCYTES'],
+    ['IMMATURE GRANULOCYTES', 'ABSOLUTE IMMATURE GRANULOCYTES'], ['NUCLEATED RBC', 'ABSOLUTE NUCLEATED RBC'],
+  ]) {
+    const [p, c] = [percent, count].map((n) => dict.match(n)?.codes ?? {});
+    assert.ok(p['%'] && c['/uL'] && p['%'] !== c['/uL'], percent);
+    assert.equal(c['10*3/uL'], c['/uL'], count);
+    assert.ok(!('/uL' in p) && !('10*3/uL' in p) && !('%' in c), percent);
+  }
+});
+
+test('D-dimer in FEU and in DDU get different codes, and a unit that says neither gets none', () => {
+  const { codes } = createDictionary(load()).match('D-DIMER, QUANTITATIVE') ?? {};
+  for (const unit of ['mg/L FEU', 'mcg/mL FEU', 'ng/mL FEU']) assert.equal(codes?.[normalizeUnit(unit)], '48065-7', unit);
+  assert.equal(codes[normalizeUnit('ng/mL DDU')], '48066-5');
+  for (const unit of ['ng/mL', 'mg/L', 'mcg/mL', '']) assert.equal(codes[normalizeUnit(unit)], undefined, unit);
+});
+
 test('bare words match only in their panel', () => {
   const dict = createDictionary(load());
   const both = ['WHEAT', 'CODFISH', 'SOYBEAN', 'PEANUT', 'EGG WHITE'];
@@ -342,7 +423,7 @@ test('metals and iodine in blood and in urine get different codes', () => {
     for (const full of [`${n}, URINE`, `${n}, RANDOM URINE`]) assert.equal(dict.match(full), urine, full);
   }
   // Blood, serum and red cells: the bare word doesn't say which.
-  for (const n of ['CHROMIUM', 'MAGNESIUM', 'LEAD']) assert.equal(dict.match(n), null, n);
+  for (const n of ['CHROMIUM', 'LEAD']) assert.equal(dict.match(n), null, n);
 });
 
 test('creatinine and albumin under a heading of their ratio are from urine', () => {
