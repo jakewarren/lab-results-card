@@ -1,0 +1,38 @@
+/** @typedef {{id:string, name:string, category:string, codes:Record<string,string>, aliases:string[], context?:string}} DictEntry
+ *  codes: UCUM unit → LOINC; key "" = no unit / qualitative; first key is the default. */
+
+/** Uppercase, punctuation to spaces (keeps %), trailing CALC/CALCULATED dropped.
+ *  A + between words becomes PLUS: "EPA+DPA+DHA" is one test, the lines "EPA", "DPA" and "DHA" are three. */
+export function normalizeName(text) {
+  return text.toUpperCase().replace(/\b\s*\+\s*\b/g, ' PLUS ').replace(/[^A-Z0-9%]+/g, ' ').trim().replace(/ (CALC|CALCULATED)$/, '');
+}
+
+/** @param {{tests: DictEntry[]}} data */
+export function createDictionary(data) {
+  const entries = data.tests;
+  const keys = (e) => [...new Set([e.name, ...e.aliases].map(normalizeName))];
+  const byAlias = new Map();
+  for (const e of entries) for (const k of keys(e)) byAlias.set(k, [...(byAlias.get(k) ?? []), e]);
+
+  function match(name, context = '') {
+    const bare = normalizeName(name);
+    const cands = byAlias.get(bare);
+    if (!cands) return null;
+    // These headings are about urine without saying so. Any other test there may be from blood, below a heading that was missed.
+    if (/^(ALBUMIN|CREATININE)$/.test(bare) && / MICROALB| ALBUMIN CREATININE RATIO /.test(` ${normalizeName(context)} `)) context = 'URINE';
+    // Whole words: "IGG4" is not IgG. URIN is the start of one: "DURING" is not urine. A name can say it too: "SODIUM, RANDOM URINE".
+    const inContext = (key) => ` ${normalizeName(`${context} ${name}`)} `.includes(key === 'URIN' ? ' URIN' : ` ${key} `);
+    // Under a urine heading a bare "CREATININE" is urine: never fall back to the blood test.
+    const fits = cands.filter((e) => !inContext('URIN') || /urine/i.test(e.name));
+    return fits.find((e) => e.context && inContext(normalizeName(e.context))) ?? fits.find((e) => !e.context) ?? null;
+  }
+
+  function search(query, limit = 20) {
+    const q = normalizeName(query);
+    return entries.filter((e) => keys(e).some((k) => k.includes(q)))
+      .sort((a, b) => a.name.toLowerCase().localeCompare(b.name.toLowerCase()))
+      .slice(0, limit);
+  }
+
+  return { match, search, entries };
+}

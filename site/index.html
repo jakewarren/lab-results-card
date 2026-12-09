@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Lab results for Apple Health</title>
+  <link rel="stylesheet" href="styles.css">
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <header>
+    <h1>Lab results for Apple Health</h1>
+    <p>Turn the PDF of your lab report into a card that Apple Health can import. Your report stays on this device.</p>
+    <p class="notice">Not a medical device. Not from your lab. Check every value against your original report. Apple Health only lets you delete a whole import, not single results.</p>
+  </header>
+
+  <main>
+    <div class="field">
+      <label for="file">Your lab report (PDF)</label>
+      <input id="file" type="file" accept="application/pdf" autocomplete="off">
+    </div>
+    <p id="status" role="status"></p>
+    <div id="notes" role="status"></div>
+
+    <section id="review" aria-label="Review" hidden>
+      <fieldset>
+        <legend>Check your details</legend>
+        <div class="field">
+          <label for="family">Family name</label>
+          <input id="family" autocomplete="off" autocorrect="off" spellcheck="false">
+        </div>
+        <div class="field">
+          <label for="given">Given names</label>
+          <input id="given" autocomplete="off" autocorrect="off" spellcheck="false">
+        </div>
+        <div class="field">
+          <label for="birth">Date of birth</label>
+          <input id="birth" type="date" min="1900-01-01" max="2099-12-31" autocomplete="off">
+        </div>
+        <div class="field">
+          <label for="date">Collected</label>
+          <input id="date" type="date" min="1900-01-01" max="2099-12-31" autocomplete="off">
+        </div>
+        <div class="field">
+          <label for="time">Time collected (optional)</label>
+          <input id="time" type="time" autocomplete="off">
+        </div>
+      </fieldset>
+
+      <section id="attention">
+        <h2 id="attention-title"></h2>
+        <!-- The roles keep it a table for screen readers when the rows become cards. -->
+        <table role="table" aria-labelledby="attention-title">
+          <thead role="rowgroup">
+            <tr role="row"><th role="columnheader">Test</th><th role="columnheader">Result</th><th role="columnheader">Range</th><th role="columnheader">Status</th></tr>
+          </thead>
+          <tbody role="rowgroup"></tbody>
+        </table>
+      </section>
+
+      <section id="others">
+        <h2 id="others-title" tabindex="-1"></h2>
+        <table role="table" aria-labelledby="others-title">
+          <thead role="rowgroup">
+            <tr role="row"><th role="columnheader">Test</th><th role="columnheader">Result</th><th role="columnheader">Range</th><th role="columnheader">Status</th></tr>
+          </thead>
+          <tbody role="rowgroup"></tbody>
+        </table>
+      </section>
+
+      <div class="actions">
+        <button type="button" data-key="add" aria-describedby="missed">Add a missed result</button>
+        <p id="missed">We can't read results that your report shows only in a picture or chart. Add those here.</p>
+        <button type="button" data-key="unread">Leave out all results we couldn't read or recognize</button>
+      </div>
+      <div class="actions">
+        <button id="create" type="button" class="primary" aria-describedby="reason">Create card</button>
+        <p id="reason"></p>
+      </div>
+
+      <dialog id="editor" aria-labelledby="editor-title">
+        <h2 id="editor-title" tabindex="-1"></h2>
+        <div id="printed">
+          <p>Your PDF shows:</p>
+          <p class="raw"></p>
+        </div>
+        <div class="panes">
+          <section id="pick" aria-label="Test">
+            <div class="field">
+              <label for="search">Search for the test</label>
+              <input id="search" type="search" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">
+            </div>
+            <p id="found" role="status"></p>
+            <div id="tests"></div>
+            <button id="own" type="button">My test isn't in this list</button>
+          </section>
+          <form id="result" aria-label="Result" novalidate>
+            <button id="back" type="button">‹ Choose another test</button>
+            <h3 id="chosen" tabindex="-1"></h3>
+            <div class="field" id="name-field">
+              <label for="name">Name of the test</label>
+              <input id="name" autocomplete="off" autocorrect="off" spellcheck="false" aria-describedby="name-error">
+              <p id="name-error" class="error"></p>
+            </div>
+            <div class="field">
+              <label for="value">Value</label>
+              <input id="value" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" aria-describedby="value-error">
+              <p id="value-error" class="error"></p>
+            </div>
+            <div class="field">
+              <label for="unit">Unit</label>
+              <input id="unit" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">
+              <div id="units" role="group" aria-label="Usual units"></div>
+            </div>
+            <div class="pair">
+              <div class="field">
+                <label for="low">Range low (optional)</label>
+                <input id="low" inputmode="decimal" autocomplete="off" aria-describedby="range-note range-error">
+              </div>
+              <div class="field">
+                <label for="high">Range high (optional)</label>
+                <input id="high" inputmode="decimal" autocomplete="off" aria-describedby="range-note range-error">
+              </div>
+            </div>
+            <p id="range-note"></p>
+            <p id="range-error" class="error"></p>
+            <button id="save" class="primary"></button>
+          </form>
+        </div>
+        <button id="cancel" type="button">Cancel</button>
+      </dialog>
+    </section>
+
+    <section>
+      <h2 id="import" tabindex="-1">Add the card to Apple Health</h2>
+      <p>Save the file, then open it from the Files app and choose Share › Health. Opening it straight from iCloud Drive doesn't work.</p>
+    </section>
+  </main>
+
+  <footer>
+    <p>This material contains content from LOINC® (http://loinc.org). LOINC is copyright © Regenstrief Institute, Inc. and the Logical Observation Identifiers Names and Codes (LOINC) Committee and is available at no cost under the license at http://loinc.org/license. LOINC® is a registered United States trademark of Regenstrief Institute, Inc.</p>
+    <p>PDFs are read with pdf.js by Mozilla, under the <a href="vendor/pdfjs/LICENSE" target="_blank">Apache License 2.0</a>.</p>
+  </footer>
+</body>
+</html>
