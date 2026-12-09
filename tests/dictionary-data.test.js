@@ -379,14 +379,19 @@ test('calculated osmolality is not the measured test', () => {
   assert.equal(dict.match('LDL-CHOLESTEROL (CALC)')?.id, 'ldl-cholesterol');
 });
 
-test('magnesium and folate under a red cell heading are the red cell tests', () => {
+test('magnesium and folate under their own red cell heading are the red cell tests', () => {
   const dict = createDictionary(load());
-  for (const [name, serum, red] of [['MAGNESIUM', 'magnesium', 'magnesium-rbc'], ['FOLATE', 'folate', 'folate-rbc']]) {
-    for (const cells of ['RBC', 'RED BLOOD CELL', 'RED BLOOD CELLS']) {
-      assert.equal(dict.match(name, `${name}, ${cells}`)?.id, red, `${name} under ${cells}`);
+  for (const [name, serum, red, other] of [['MAGNESIUM', 'magnesium', 'magnesium-rbc', 'FOLATE'], ['FOLATE', 'folate', 'folate-rbc', 'MAGNESIUM']]) {
+    // A heading may be two lines that were joined.
+    for (const heading of [
+      `${name}, RBC`, `${name}, RED BLOOD CELL`, `${name}, RED BLOOD CELLS`, `RBC ${name}`, `RED BLOOD CELL ${name}`,
+      `${name}, RBC ${other}, RBC`, `${other}, RBC ${name}, RBC`, `RBC ${name} RBC ${other}`,
+    ]) assert.equal(dict.match(name, heading)?.id, red, `${name} under "${heading}"`);
+    for (const heading of ['', 'CBC (INCLUDES DIFF/PLT)', 'RBC INDICES', `${other}, RBC`, `RBC ${other}`, `${other}, RBC ${name}`]) {
+      assert.equal(dict.match(name, heading)?.id, serum, `${name} under "${heading}"`);
     }
-    for (const heading of ['', 'CBC (INCLUDES DIFF/PLT)']) assert.equal(dict.match(name, heading)?.id, serum, `${name} under "${heading}"`);
     for (const n of [`${name}, RBC`, `${name}, red blood cell`]) assert.equal(dict.match(n)?.id, red, n);
+    assert.notEqual(dict.match(`RBC ${name}`)?.id, serum);
   }
 });
 

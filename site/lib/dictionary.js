@@ -7,6 +7,10 @@ export function normalizeName(text) {
   return text.toUpperCase().replace(/\b\s*\+\s*\b/g, ' PLUS ').replace(/[^A-Z0-9%]+/g, ' ').trim().replace(/^(?!OSMOLALITY )(.+) (CALC|CALCULATED)$/, '$1');
 }
 
+/** Normalized, with one spelling for the red cell tests: "RBC MAGNESIUM" and "Magnesium, red blood cell" become "MAGNESIUM RBC". */
+const redCells = (text) => normalizeName(text).replace(/\bRED BLOOD CELLS?\b/g, 'RBC')
+  .replace(/\b(MAGNESIUM|FOLATE) RBC\b|\bRBC (MAGNESIUM|FOLATE)\b/g, '$1$2 RBC');
+
 /** @param {{tests: DictEntry[]}} data */
 export function createDictionary(data) {
   const entries = data.tests;
@@ -21,7 +25,8 @@ export function createDictionary(data) {
     // These headings are about urine without saying so. Any other test there may be from blood, below a heading that was missed.
     if (/^(ALBUMIN|CREATININE)$/.test(bare) && / MICROALB| ALBUMIN CREATININE RATIO /.test(` ${normalizeName(context)} `)) context = 'URINE';
     // Whole words: "IGG4" is not IgG. URIN is the start of one: "DURING" is not urine. A name can say it too: "SODIUM, RANDOM URINE".
-    const place = ` ${normalizeName(`${context} ${name}`).replace(/\bRED BLOOD CELLS?\b/g, 'RBC')} `;
+    // Heading and name apart: "MAGNESIUM, RBC" above "FOLATE" doesn't say "RBC FOLATE".
+    const place = ` ${[context, name].map(redCells).join(' ')} `;
     const inContext = (key) => place.includes(key === 'URIN' ? ' URIN' : ` ${key} `);
     // Under a urine heading a bare "CREATININE" is urine: never fall back to the blood test.
     const fits = cands.filter((e) => !inContext('URIN') || /urine/i.test(e.name));
