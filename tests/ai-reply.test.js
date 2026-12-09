@@ -58,6 +58,11 @@ test('parseReply allows for what phones and chats add', () => {
   assert.throws(() => parseReply(linesPrompt([], dict).replaceAll(' ', '\u00a0')), { message: 'Not a list' });
 });
 
+test('parseReply drops objects without any of the fields', () => {
+  assert.throws(() => parseReply('[{"section": "CHEM", "tests": []}]'), { message: 'Not a list' });
+  assert.deepEqual(parseReply('[{"section": "CHEM"}, {"row": "0:3"}, null]').map((a) => a.row), ['0:3']);
+});
+
 test('parseReply tells no answer from half of one', () => {
   const one = '[{"row": "0:3", "value": "88"}]';
   for (const text of ['', 'I can’t help with that.', '{"a": 1}', '[]', '[1, 2]', linesPrompt(read(CHOL).rows, dict)]) assert.throws(() => parseReply(text), { message: 'Not a list' }, text);
@@ -77,6 +82,15 @@ test('isSameTest allows abbreviations only', () => {
     ['MERCURY, SERUM', 'mercury-blood'], ['ARSENIC, PLASMA', 'arsenic-blood'], ['ZINC, BLOOD', 'zinc'], ['KETONES, SERUM', 'urine-ketones'], ['OCCULT BLOOD TEST', 'urine-blood'], ['CREATININE,', 'creatinine'],
   ]) assert.equal(same(printed, id), false, printed);
   for (const printed of ['', 'SERUM, TOTAL']) assert.equal(dict.entries.some((e) => isSameTest(printed, e)), false, printed);
+});
+
+test('an antibody is never the antigen', () => {
+  for (const name of ['ANTI-HEPATITIS B SURFACE', 'HEPATITIS B SURFACE ANTI', 'HEPATITIS B SURFACE ANT']) {
+    assert.equal(isSameTest(name, entryOf('hepatitis-b-surface-antigen')), false, name);
+    assert.deepEqual(fillOne(`${name}  REACTIVE  NON-REACTIVE`, { test: 'Hepatitis B surface antigen' }).issues, ['check-ai'], name);
+  }
+  assert.equal(isSameTest('HEP B SURFACE ANTIG', entryOf('hepatitis-b-surface-antigen')), true);
+  assert.equal(isSameTest('HEP C ANTI', entryOf('hepatitis-c-antibody')), true);
 });
 
 test('a good answer only adds the test to a row that the page could read', () => {
@@ -101,6 +115,32 @@ test('what the page read itself is kept, and an answer that differs needs a chec
   for (const change of [{ value: '4.7' }, { value: '<180' }, { unit: 'mmol/L' }, { range: '<240' }, { range: 'see note' }, { flag: '*' }]) assert.deepEqual(issues(change), ['check-ai'], JSON.stringify(change));
   for (const change of [{ value: null, unit: null, range: null }, { value: 180, unit: 'MG/DL (calc)', range: '< 200 mg/dL' }]) assert.deepEqual(issues(change), [], JSON.stringify(change));
   assert.deepEqual(fillOne('CHOL, TOT  240 H  <200 mg/dL', { ...GOOD, value: '240 H' }).issues, []);
+});
+
+test('a range that is none, or has another dash, doesn\'t differ', () => {
+  const COLUMNS = [[40, 'Test'], [200, 'Result'], [270, 'Units'], [330, 'Reference Range']];
+  for (const printed of ['Not Estab.', 'NOT ESTABLISHED', 'N/A']) {
+    const page = read(COLUMNS, [[40, 'Eos'], [200, '3'], [270, '%'], [330, printed]]);
+    const [row] = fill(page, { row: page.rows[0].id, test: 'Eosinophils, percent', value: '3', unit: '%', range: printed }).rows;
+    assert.deepEqual([row.entry.id, row.range, ...row.issues], ['eosinophils-percent', null], printed);
+  }
+  const [a, b] = ['125–200', '125-200'];
+  for (const [printed, range] of [[a, b], [b, a]]) assert.deepEqual(fillOne(`CHOL, TOT  180  ${printed} mg/dL`, { ...GOOD, range }).issues, [], range);
+});
+
+test('a flag that differs from the page\'s needs a check', () => {
+  const COLUMNS = [[40, 'Test'], [200, 'Result'], [270, 'Units'], [330, 'Reference Range'], [430, 'Flag']];
+  const page = read(COLUMNS, [[40, 'VIT C LEVEL'], [200, '0.1'], [270, 'mg/dL'], [430, 'L']]);
+  const [parsed] = page.rows;
+  assert.equal(parsed.flag, null);
+  const withFlag = (flag) => fill(page, { row: parsed.id, test: 'Vitamin C', value: '0.1', unit: 'mg/dL', flag }).rows[0];
+  assert.deepEqual([withFlag('L').flag, ...withFlag('L').issues], [null, 'check-ai']);
+
+  const HIGH = 'CHOL, TOT  240 H  <200 mg/dL';
+  const issues = (flag) => fillOne(HIGH, { ...GOOD, value: '240', flag }).issues;
+  for (const flag of ['H', '(H)', 'High', null]) assert.deepEqual(issues(flag), [], flag);
+  for (const flag of ['L', 'A', '*']) assert.deepEqual(issues(flag), ['check-ai'], flag);
+  assert.equal(fillOne(HIGH, { ...GOOD, value: '240', flag: 'L' }).flag, 'H');
 });
 
 test('without a test that fits the name, a check or no change', () => {
@@ -164,13 +204,14 @@ test('a name that may be another test\'s needs a check', () => {
 });
 
 test('calculated osmolality isn\'t the measured test', () => {
-  for (const name of ['SERUM OSMOLALITY (CALC)', 'OSMOLALITY, SERUM (CALC)']) {
+  for (const name of ['SERUM OSMOLALITY (CALC)', 'OSMOLALITY, SERUM (CALC)', 'SERUM OSMO (CALC)', 'OSMO, CALC', 'SERUM OSM (CALC)']) {
     assert.deepEqual(fillOne(`${name}  290  278-305 mOsm/kg`, { test: 'Osmolality, serum' }).issues, ['check-ai'], name);
   }
 });
 
 test('a result that the report has somewhere below isn\'t read', () => {
-  for (const line of ['HEPATITIS C ANTIBODY  SEE BELOW  NON-REACTIVE', 'GLUCOSE  SEE BELOW  65-99 mg/dL']) {
+  const words = ['SEE BELOW', 'SEE NOTE BELOW', 'SEE COMMENT BELOW'];
+  for (const line of words.flatMap((text) => [`HEPATITIS C ANTIBODY  ${text}  NON-REACTIVE`, `GLUCOSE  ${text}  65-99 mg/dL`])) {
     assert.deepEqual(read(line).rows.map((r) => [r.value, statusOf(r), ...r.issues]), [[null, 'attention', 'not-read']], line);
   }
   assert.deepEqual(fillOne('HEP C ANTIBODY  SEE BELOW  NON-REACTIVE', { test: 'Hepatitis C antibody' }).issues, ['check-ai']);
@@ -186,6 +227,25 @@ test('a test from blood below a line about urine needs a check', () => {
   assert.deepEqual(issues('Amylase', 'AMYLASE  90  21-101 U/L'), ['check-ai']);
   // The page reads a blood test only where no heading is about urine.
   assert.deepEqual(issues('Mercury, blood', [[30, 'CHEMISTRY PANEL']], 'FERRITIN  48  16-232 ng/mL', MERCURY), []);
+});
+
+test('a blood type always needs a check', () => {
+  for (const value of ['O', 'O POSITIVE']) assert.deepEqual(fillOne(`ABO/RH TEST  ${value}`, { test: 'Blood type, ABO and Rh', value }).issues, ['check-ai'], value);
+});
+
+test('copies that disagree about a filled row', () => {
+  const issues = (other) => {
+    const page = review(itemsOf([CHOL], [other]));
+    assert.equal(page.rows.length, 1);
+    return fill(page, { row: page.rows[0].id, test: GOOD.test }).rows[0].issues;
+  };
+  assert.deepEqual(issues('CHOL, TOT  190  <200 mg/dL'), ['copies-disagree']);
+  assert.deepEqual(issues('Chol., Tot  180  <200 mg/dL'), []);
+  // One name for two tests: each is compared with the one it agrees with.
+  const SAMPLES = ['CREAT  1.1  0.6-1.3 mg/dL', [[30, 'CREATININE, RANDOM URINE']], 'CREAT  120  20-320 mg/dL'];
+  const page = review(itemsOf(SAMPLES, SAMPLES));
+  const { rows } = fill(page, ...page.rows.filter((r) => r.name === 'CREAT').map((r, i) => ({ row: r.id, test: ['Creatinine', 'Creatinine, urine'][i] })));
+  assert.deepEqual(rows.filter((r) => r.name === 'CREAT').map((r) => [r.entry.id, ...r.issues]), [['creatinine', 'check-ai'], ['urine-creatinine', 'check-ai']]);
 });
 
 test('a test that is on the card twice', () => {

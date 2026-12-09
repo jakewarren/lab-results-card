@@ -1,7 +1,7 @@
 import { EXAMPLE_TEST } from './ai-prompt.js';
 import { isRepeat, runChecks } from './checks.js';
 import { normalizeName } from './dictionary.js';
-import { isRemark, readFlag, RESULT_WORD, UNFINISHED, URINE } from './results.js';
+import { BLOOD_TYPES, isRemark, readFlag, RESULT_WORD, UNFINISHED, URINE } from './results.js';
 import { isUnread, readValue, valueText } from './review-state.js';
 import { normalizeUnit, parseRangeCell } from './values.js';
 
@@ -42,7 +42,7 @@ export function parseReply(text) {
   const found = readLists(plain) ?? readLists(plain.replace(/[“”]/g, '"'));
   if (!found) throw new Error('Cut off');
   const answers = found.map((o) => Object.fromEntries(FIELDS.map((field) => [field, String(o?.[field] ?? '').trim()])))
-    .filter((a) => a.test !== EXAMPLE_TEST)
+    .filter((a) => a.test !== EXAMPLE_TEST && Object.values(a).some(Boolean))
     // The text to copy shows the labels in brackets.
     .map((a) => ({ ...a, row: a.row.replace(/^\[(.*)\]$/, '$1') }));
   if (!answers.length) throw new Error('Not a list');
@@ -51,7 +51,9 @@ export function parseReply(text) {
 
 // Words that don't make it another test.
 const FILLERS = new Set(['TOTAL', 'TOT', 'SERUM', 'PLASMA', 'BLOOD', 'LEVEL', 'TEST', 'QN', 'QUANT', 'IA']);
-const isLikeWord = (a, b) => a === b || ([a, b].every((w) => /^[A-Z]{3,}$/.test(w)) && (a.startsWith(b) || b.startsWith(a)));
+// "ANTI" is short for an antibody, never for the antigen.
+const isLikeWord = (a, b) => a === b || ([a, b].every((w) => /^[A-Z]{3,}$/.test(w)) && (a.startsWith(b) || b.startsWith(a))
+  && !([a, b].some((w) => /^ANTI?$/.test(w)) && [a, b].some((w) => w.startsWith('ANTIG'))));
 
 /** Whether two names differ in nothing but abbreviations, fillers and the order of words. In a ratio, the order counts. */
 function isLikeName(printed, name) {
@@ -93,13 +95,22 @@ function isBelowUrine({ rawText }, { pdfText, rows, otherRows }) {
   });
 }
 
-/** Whether the value may be no result of its test. Where the range has numbers, "SEE REPORT" isn't one. @param {Row} row */
-const isOddText = ({ entry, value, range }) => value.kind === 'text'
-  && (isRemark(value.text, entry) || ((range?.low ?? range?.high) !== undefined && !RESULT_WORD.test(value.text)));
-
-/** Whether what is printed leaves a doubt about the row's test or its result. @param {Row} row @param {Report} report @param {Dict} dict */
-const isDoubtful = (row, report, dict) => !isSameTest(row.name, row.entry) || hasLookAlike(row, report, dict)
-  || (!URINE.test(row.entry.name) && isBelowUrine(row, report)) || isOddText(row);
+/** What is printed may leave a doubt about the row's test or its result, whatever the answer says.
+ *  @param {Row} row @param {Report} report @param {Dict} dict @returns {Record<string, boolean>} */
+function findDoubts(row, report, dict) {
+  const { name, entry, value, range } = row;
+  const isText = value.kind === 'text';
+  return {
+    isOtherName: !isSameTest(name, entry),
+    isLookAlike: hasLookAlike(row, report, dict),
+    isMaybeUrine: !URINE.test(entry.name) && isBelowUrine(row, report),
+    // "O" is only half of a blood type with the Rh factor.
+    isBloodType: BLOOD_TYPES.has(entry.id),
+    isNoResult: isText && isRemark(value.text, entry),
+    // Where the range has numbers, "SEE REPORT" is no result.
+    isOddText: isText && (range?.low ?? range?.high) !== undefined && !RESULT_WORD.test(value.text),
+  };
+}
 
 /** @param {Dict} dict @param {string} name @returns {DictEntry|undefined} */
 const findEntry = (dict, name) => dict.entries.find((e) => normalizeName(e.name) === normalizeName(name));
@@ -123,11 +134,21 @@ function fillRow(row, answers, report, dict) {
     ...row, entry, value: read.value, unit: row.unit || unit, range: row.range ?? range, flag: read.flag ?? (row.value ? null : flag),
     origin: 'ai', confirmed: false, issues: row.issues.filter((i) => i !== 'not-read'),
   };
-  // What the page didn't read itself differs too.
-  const differs = (given, ...own) => given !== '' && !own.some((o = '') => o.replace(/\s/g, '') === given.replace(/\s/g, ''));
-  const needsCheck = answers.length > 1 || differs(read.value.text, row.value?.text) || differs(answer.value, row.value?.text, valueText(row)) || differs(unit, row.unit)
-    || differs(range?.text ?? answer.range, row.range?.text) || (answer.flag && !flag) || isDoubtful(filled, report, dict);
-  if (needsCheck) filled.issues.push('check-ai');
+  const bare = (text) => text.replace(/\s/g, '').replace(/–/g, '-');
+  // What the answer leaves empty doesn't differ. What only the answer has does.
+  const differs = (given, ...own) => given !== '' && !own.some((o = '') => bare(o) === bare(given));
+  const doubts = {
+    ...findDoubts(filled, report, dict),
+    hasTwoAnswers: answers.length > 1,
+    // Taken from the answer, or not the same when read as a result of this test.
+    isNewValue: differs(read.value.text, row.value?.text),
+    isOtherValue: differs(answer.value, row.value?.text, valueText(row)),
+    isOtherUnit: differs(unit, row.unit),
+    // "Not Estab." is no range, so it's the same as none.
+    isOtherRange: Boolean(range ?? row.range) && differs(range?.text ?? answer.range, row.range?.text),
+    isOtherFlag: answer.flag !== '' && (flag === null || flag !== row.flag),
+  };
+  if (Object.values(doubts).some(Boolean)) filled.issues.push('check-ai');
   return filled;
 }
 
@@ -135,7 +156,12 @@ function fillRow(row, answers, report, dict) {
  *  @param {Report} report @param {Row[]} rows @param {Set<Row>} added the new ones @returns {Row[]} */
 function checkAdded(report, rows, added) {
   const context = rows.filter((r) => !r.excluded);
-  const checked = runChecks({ ...report, rows: context });
+  // The page didn't know these tests in the other copies either. There the same name is the same test.
+  const otherRows = report.otherRows.flatMap((o) => {
+    const same = [...added].filter((r) => !o.entry && o.value && normalizeName(r.name) === normalizeName(o.name));
+    return same.length ? same.map(({ entry }) => ({ ...o, entry })) : o;
+  });
+  const checked = runChecks({ ...report, rows: context, otherRows });
   return rows.map((row) => {
     if (!added.has(row)) return row;
     const { issues } = checked[context.indexOf(row)];

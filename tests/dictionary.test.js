@@ -8,6 +8,7 @@ test('normalizeName', () => {
   assert.equal(normalizeName('Cholesterol/HDL Ratio (Calculated)'), 'CHOLESTEROL HDL RATIO');
   assert.equal(normalizeName('Osmolality (Calculated)'), 'OSMOLALITY CALCULATED');
   assert.equal(normalizeName('Serum Osmolality (Calc)'), 'SERUM OSMOLALITY CALC');
+  for (const name of ['SERUM OSMO (CALC)', 'SERUM OSM (CALC)']) assert.match(normalizeName(name), / CALC$/, name);
   assert.equal(normalizeName('CHOLESTEROL, TOTAL'), 'CHOLESTEROL TOTAL');
   assert.equal(normalizeName('% SATURATION'), '% SATURATION');
   for (const name of ['EPA+DPA', 'EPA + DPA', '(EPA+ DPA)']) assert.equal(normalizeName(name), 'EPA PLUS DPA');

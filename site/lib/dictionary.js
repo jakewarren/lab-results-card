@@ -4,7 +4,7 @@
 /** Uppercase, punctuation to spaces (keeps %), trailing CALC/CALCULATED dropped, except for osmolality: calculated, it is another test.
  *  A + between words becomes PLUS: "EPA+DPA+DHA" is one test, the lines "EPA", "DPA" and "DHA" are three. */
 export function normalizeName(text) {
-  return text.toUpperCase().replace(/\b\s*\+\s*\b/g, ' PLUS ').replace(/[^A-Z0-9%]+/g, ' ').trim().replace(/^(?!.*\bOSMOLALITY\b)(.+) (CALC|CALCULATED)$/, '$1');
+  return text.toUpperCase().replace(/\b\s*\+\s*\b/g, ' PLUS ').replace(/[^A-Z0-9%]+/g, ' ').trim().replace(/^(?!.*\bOSM)(.+) (CALC|CALCULATED)$/, '$1');
 }
 
 /** Normalized, with one spelling for the red cell tests: "RBC MAGNESIUM" and "Magnesium, red blood cell" become "MAGNESIUM RBC". */
