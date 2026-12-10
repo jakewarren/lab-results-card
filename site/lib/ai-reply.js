@@ -1,9 +1,9 @@
 import { EXAMPLE_TEST } from './ai-prompt.js';
-import { isRepeat, runChecks } from './checks.js';
+import { isRepeat, rangeStatus, runChecks } from './checks.js';
 import { normalizeName } from './dictionary.js';
 import { BLOOD_TYPES, isRemark, readFlag, RESULT_WORD, UNFINISHED, URINE } from './results.js';
 import { isUnread, readValue, valueText } from './review-state.js';
-import { normalizeUnit, parseRangeCell } from './values.js';
+import { isDatedLike, isSameDate, normalizeUnit, parseCollected, parseRangeCell } from './values.js';
 
 /** @typedef {import('./results.js').Row} Row */
 /** @typedef {import('./report.js').Report} Report */
@@ -177,4 +177,97 @@ export function fillRows(report, rows, answers, dict) {
   const next = rows.map((row) => (isUnread(row) ? fillRow(row, answers.filter((a) => a.row === row.id), report, dict) : row));
   const added = new Set(next.filter((r, i) => r !== rows[i]));
   return { rows: checkAdded(report, next, added), filled: [...added].map((r) => r.id) };
+}
+
+const escape = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+// Spaces and dashes may differ.
+const loose = (text) => escape(text.trim()).replace(/\s+/g, '\\s*').replace(/[-–]/g, '[-–]');
+// "g/dL" isn't in "mg/dL", nor "<200" in "<2000".
+const whole = (text) => new RegExp(`${/^\w/.test(text) ? '(?<![\\w/])' : ''}${loose(text)}${/\w$/.test(text) ? '(?![\\w/]|[.,]\\d)' : ''}`, 'i');
+
+/** Where the name starts a line or a cell with this result behind it, or -1. Without a value, where the name alone does. */
+function findPrinted(text, name, { value = '', unit = '', range = '' } = {}) {
+  const words = name.match(/[a-z\d]+/gi);
+  if (!words) return -1;
+  // Only punctuation and flags between name and value: no sign, and no "1," of "1,188". The value doesn't go on as a number, range, ratio, date or "1+".
+  const result = value && `(?:[^\\w<>≤≥]|\\b(?:HH?|LL?|A)\\b)*?(?<![\\w.+-])${loose(value)}(?![\\w+]|[.,]\\d|\\s*[-–/:]\\s*\\d)`;
+  const printed = new RegExp(`(?:^|\\n|  )[^\\w\\n]*${words.join('[^a-z\\d]+')}(?![a-z\\d])${result}`, 'gi');
+  for (const m of text.matchAll(printed)) {
+    const rest = text.slice(m.index + m[0].length).split('\n').slice(0, 3).join('\n');
+    if ([unit, range].every((t) => !t.trim() || whole(t).test(rest))) return m.index + m[0].search(/[a-z\d]/i);
+  }
+  return -1;
+}
+
+/** @param {string} text @param {string} name @param {{value:string, unit:string, range:string}} result
+ *  @returns {boolean} whether the name starts a line or a cell, with the value behind it and the unit and range near */
+export const isPrinted = (text, name, result) => findPrinted(text, name, result) >= 0;
+
+// A column or a list of earlier results.
+const EARLIER = /(?:^|\n|  )(?:prev(?:ious)?|prior|last)\W*(?:results?|values?)\b/i;
+
+/** @param {Answer} answer for a whole report @param {Report} report @param {Dict} dict
+ *  @param {{isUnsure:boolean, day:string|null}} context day = the date that a row needs no date of its own for
+ *  @returns {Row|null} null without a name or a test */
+function answerRow(answer, report, dict, { isUnsure, day }) {
+  const named = findEntry(dict, answer.test);
+  const entry = named ?? dict.match(answer.name);
+  const name = answer.name || entry?.name || answer.test;
+  if (!name) return null;
+  let read = null;
+  try {
+    read = readValue(answer.value, entry);
+  } catch {
+    // Not a result of this test: the member reads it.
+  }
+  const parsed = parseRangeCell(answer.range);
+  const given = readFlag({ text: answer.flag.replace(/^\((.*)\)$/, '$1') });
+  const date = parseCollected(`Collected: ${answer.collected}`);
+  const isDay = (d) => isDatedLike(d, day) || isDatedLike(day, d);
+  const fields = { value: read?.value.text ?? '', unit: answer.unit, range: answer.range };
+  const at = findPrinted(report.pdfText, name, fields);
+  const shown = at < 0 ? findPrinted(report.pdfText, name) : at;
+  const row = {
+    id: '', name, entry, value: read?.value ?? null, unit: normalizeUnit(answer.unit) || parsed.unit, range: parsed.range,
+    flag: read ? read.flag ?? given : null, collected: date && !(day && isDay(date)) ? date : null, copy: 0,
+    rawText: shown < 0 ? '' : report.pdfText.slice(report.pdfText.lastIndexOf('\n', shown) + 1).split('\n')[0],
+    issues: read ? [] : ['not-read'], origin: entry ? 'ai' : 'parser', confirmed: false, excluded: false,
+  };
+  const doubts = {
+    ...(entry && read && findDoubts(row, report, dict)),
+    isUnsure,
+    isGuessed: Boolean(entry) && !named,
+    isNotPrinted: at < 0,
+    // A flag is sure only where the number and the range say the same: runChecks compares them.
+    isOtherFlag: answer.flag !== '' && !(given && given === row.flag && rangeStatus(row.value, row.range)),
+    isOtherDate: row.collected !== null || (answer.collected !== '' && !date),
+  };
+  if (Object.values(doubts).some(Boolean)) row.issues.push('check-ai');
+  return row;
+}
+
+/** The rows for the answer about a whole report, when the page couldn't read it.
+ *  @param {Report} report hasText false = a scan @param {Row[]} rows of the review as they are now @param {Answer[]} answers @param {Dict} dict
+ *  @returns {Row[]} the rows, without the unread ones that the answer gives, followed by the answer's with ids ai:0, ai:1 and so on */
+export function reportRows(report, rows, answers, dict) {
+  const dates = report.pdfText.split('\n').map(parseCollected).filter(Boolean);
+  const isUnsure = !report.hasText || report.otherReports > 0 || EARLIER.test(report.pdfText) || dates.some((d) => !isSameDate(d, dates[0]));
+  // Without the report's date, the answer's is the report's only if it has just one.
+  const dated = answers.map((a) => parseCollected(`Collected: ${a.collected}`)).filter(Boolean);
+  const isOne = dated.every((d) => isDatedLike(d, dated[0]) || isDatedLike(dated[0], d));
+  const context = { isUnsure, day: report.collected ?? (isOne ? dated[0] ?? null : null) };
+  const key = (r) => [r.entry?.id ?? normalizeName(r.name), r.value?.text, r.unit, r.collected].join('|');
+  const found = [];
+  for (const answer of answers) {
+    const row = answerRow(answer, report, dict, context);
+    if (row && !found.some((o) => key(o) === key(row))) found.push({ ...row, id: `ai:${found.length}` });
+  }
+  // Each answer takes the place of one row of the page's that has its test, or with no test the same name, and no value.
+  const given = new Set();
+  for (const row of found) {
+    const isSame = (r) => (r.entry ? r.entry.id === row.entry?.id : normalizeName(r.name) === normalizeName(row.name));
+    const lost = rows.find((r) => !given.has(r) && r.origin === 'parser' && !r.value && isUnread(r) && isSame(r));
+    if (lost) given.add(lost);
+  }
+  return checkAdded(report, [...rows.filter((r) => !given.has(r)), ...found], new Set(found));
 }

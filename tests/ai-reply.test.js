@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { fillRows, isSameTest, parseReply } from '../site/lib/ai-reply.js';
+import { fillRows, isPrinted, isSameTest, parseReply, reportRows } from '../site/lib/ai-reply.js';
 import { linesPrompt } from '../site/lib/ai-prompt.js';
 import { runChecks } from '../site/lib/checks.js';
 import { readReport } from '../site/lib/report.js';
@@ -311,4 +311,127 @@ test('what the page had doubts about stays in doubt', () => {
   const page = read([[40, 'CHOL, TOT'], [200, '180'], [260, '175'], [330, '<200 mg/dL']]);
   assert.deepEqual(page.rows[0].issues, ['unclear-layout']);
   assert.deepEqual(fill(page, { row: page.rows[0].id, test: GOOD.test }).rows[0].issues, ['unclear-layout']);
+});
+
+test('isPrinted finds the name with the result behind it', () => {
+  for (const [text, name, value, unit, range, printed] of [
+    ['GLUCOSE  88 H  65-99 mg/dL', 'GLUCOSE', '88', 'mg/dL', '65-99', true],
+    ['GLUCOSE\n88  mg/dL', 'GLUCOSE', '88', 'mg/dL', '', true],
+    ['CHOLESTEROL,\nTOTAL  180  <200', 'CHOLESTEROL, TOTAL', '180', '', '<200', true],
+    ['CRP  <10  mg/L', 'CRP', '10', '', '', false],
+    ['PLATELETS  1,188', 'PLATELETS', '188', '', '', false],
+    ['TSH  .5', 'TSH', '5', '', '', false],
+    ['BASE EXCESS  -2.1', 'BASE EXCESS', '2.1', '', '', false],
+    ['PROTEIN  1+', 'PROTEIN', '1', '', '', false],
+    ['GLUCOSE  65-99 mg/dL', 'GLUCOSE', '65', '', '', false],
+    ['PROTEIN  7.1  mg/dL', 'PROTEIN', '7.1', 'g/dL', '', false],
+    ['TESTOSTERONE, FREE  88', 'TESTOSTERONE', '88', '', '', false],
+    ['FREE TESTOSTERONE  88', 'TESTOSTERONE', '88', '', '', false],
+    ['SODIUM\nPOTASSIUM  4.2', 'SODIUM', '4.2', '', '', false],
+    ['GLUCOSE  88  92', 'GLUCOSE', '92', '', '', false],
+  ]) assert.equal(isPrinted(text, name, { value, unit, range }), printed, `${text} ${value}`);
+});
+
+/** A report that prints every cell on a line of its own, so that the page reads only the names. */
+const pageOf = (lines, header = 'Collected: 01/20/2026') => review(['Patient: DOE, JANE', ...(header ? [header] : []), ...lines.flatMap((l) => l.split('  '))]
+  .map((str, i) => ({ page: 1, x: 40, y: 100 + 12 * i, w: 5 * str.length, h: 8, str })));
+const whole = ({ report, rows }, ...answers) => reportRows(report, rows, parseReply(JSON.stringify(answers)), dict);
+const fromAi = (rows) => rows.filter((r) => r.id.startsWith('ai:'));
+const LIPIDS = ['GLUCOSE  88  65-99 mg/dL', 'TRIGLYCERIDES  160 H  <150 mg/dL', 'CHOLESTEROL,  TOTAL  180  <200 mg/dL'];
+const ANSWERS = [
+  { name: 'GLUCOSE', test: 'Glucose', value: '88', unit: 'mg/dL', range: '65-99', flag: null, collected: '01/20/2026' },
+  { name: 'TRIGLYCERIDES', test: 'Triglycerides', value: '160', unit: 'mg/dL', range: '<150', flag: 'H', collected: '01/20/2026' },
+  { name: 'CHOLESTEROL, TOTAL', test: 'Cholesterol, total', value: '180', unit: 'mg/dL', range: '<200', flag: null, collected: '01/20/2026' },
+];
+
+test('a correct answer for a whole report is ready', () => {
+  const page = pageOf(LIPIDS);
+  assert.deepEqual(page.rows.map((r) => [r.entry.id, r.value, ...r.issues]), ['glucose', 'triglycerides', 'cholesterol-total'].map((id) => [id, null, 'not-read']));
+  const rows = whole(page, ...ANSWERS);
+  assert.deepEqual(rows.map((r) => [r.id, r.name, r.entry.id, r.value.text, r.unit, r.range.text, r.flag, r.collected, r.origin, r.rawText, statusOf(r)]), [
+    ['ai:0', 'GLUCOSE', 'glucose', '88', 'mg/dL', '65-99', null, null, 'ai', 'GLUCOSE', 'ok'],
+    ['ai:1', 'TRIGLYCERIDES', 'triglycerides', '160', 'mg/dL', '<150', 'H', null, 'ai', 'TRIGLYCERIDES', 'ok'],
+    ['ai:2', 'CHOLESTEROL, TOTAL', 'cholesterol-total', '180', 'mg/dL', '<200', null, null, 'ai', 'CHOLESTEROL,', 'ok'],
+  ]);
+});
+
+test('every result from a scan needs a check', () => {
+  const scan = review([]);
+  assert.equal(scan.report.hasText, false);
+  const rows = whole(scan, ...ANSWERS);
+  assert.deepEqual(rows.map((r) => [r.entry.id, r.value.text, r.rawText, ...r.issues]), [['glucose', '88', '', 'check-ai'], ['triglycerides', '160', '', 'check-ai'], ['cholesterol-total', '180', '', 'check-ai']]);
+});
+
+test('a wrong answer for a whole report needs a check', () => {
+  const GLUCOSE = { name: 'GLUCOSE', test: 'Glucose', value: '88', unit: 'mg/dL', range: '65-99' };
+  for (const [lines, answer] of [
+    [['GLUCOSE  88  65-99 mg/dL', 'SODIUM  140  135-146 mmol/L'], { ...GLUCOSE, value: '140' }],
+    [['GLUCOSE  88  65-99 mg/dL'], { ...GLUCOSE, value: '89' }],
+    [['CRP  <10  <10 mg/L'], { name: 'CRP', test: 'C-reactive protein', value: '10', unit: 'mg/L', range: '<10' }],
+    [['PROTEIN, TOTAL  7.1  6.1-8.1 mg/dL'], { name: 'PROTEIN, TOTAL', test: 'Protein, total', value: '7.1', unit: 'g/dL', range: '6.1-8.1' }],
+    [['CREATININE, RANDOM URINE', 'CREATININE  120  20-320 mg/dL'], { name: 'CREATININE', test: 'Creatinine', value: '120', unit: 'mg/dL', range: '20-320' }],
+    [['TESTOSTERONE  88  250-1100 ng/dL'], { name: 'TESTOSTERONE', test: 'Testosterone, free', value: '88', unit: 'pg/mL' }],
+    [['HEPATITIS C ANTIBODY  HEMOLYZED  NON-REACTIVE'], { name: 'HEPATITIS C ANTIBODY', test: 'Hepatitis C antibody', value: 'HEMOLYZED', range: 'NON-REACTIVE' }],
+  ]) {
+    const [row] = fromAi(whole(pageOf(lines), answer));
+    assert.ok(row.issues.includes('check-ai'), JSON.stringify(answer));
+  }
+});
+
+test('in a PDF with earlier results, other dates or other reports, every result needs a check', () => {
+  for (const [label, lines, change] of [
+    ['previous result', ['Test  Result  Previous Result  Reference Range', ...LIPIDS]],
+    ['prior value', [...LIPIDS, 'Prior Value']],
+    ['two days', [...LIPIDS, 'HEMOGLOBIN A1C  Collected: 01/23/2026', 'HEMOGLOBIN A1C  5.4  <5.7 %']],
+    ['another report', LIPIDS, { otherReports: 1 }],
+  ]) {
+    const page = pageOf(lines);
+    const rows = whole({ ...page, report: { ...page.report, ...change } }, ...ANSWERS);
+    assert.deepEqual(fromAi(rows).map((r) => r.issues), ANSWERS.map(() => ['check-ai']), label);
+  }
+  // A received date isn't a collection date.
+  assert.deepEqual(fromAi(whole(pageOf([...LIPIDS, 'Received: 01/21/2026']), ...ANSWERS)).map(statusOf), ['ok', 'ok', 'ok']);
+});
+
+test('nothing in the answer for a whole report vanishes', () => {
+  const page = pageOf(['GLUCOSE  88  65-99 mg/dL', 'SODIUM  140  135-146 mmol/L', 'ZORBLAX INDEX  6.1  5.0-9.0 %']);
+  const rows = whole(page, { name: 'GLUCOSE', test: 'Glucose', value: 'SEE NOTE' }, { name: 'ZORBLAX INDEX', test: 'Zorblax index', value: '6.1', unit: '%' }, { value: '140', unit: 'mmol/L' });
+  assert.deepEqual(rows.map((r) => [r.id, r.name, r.entry?.id, r.value?.text, statusOf(r), r.issues.includes('not-read')]), [
+    [page.rows[1].id, 'SODIUM', 'sodium', undefined, 'attention', true],
+    ['ai:0', 'GLUCOSE', 'glucose', undefined, 'attention', true],
+    ['ai:1', 'ZORBLAX INDEX', undefined, '6.1', 'unrecognized', false],
+  ]);
+  assert.equal(rows[0], page.rows[1]);
+  // A row without a test gives way to the answer for the same name.
+  const lost = read('GLUCOSE  88  65-99 mg/dL', [[250, 'ZORBLAX INDEX'], [330, '6.1 %']]);
+  assert.deepEqual(lost.rows.map((r) => [r.entry?.id, ...r.issues]), [['glucose'], [undefined, 'not-read']]);
+  const named = (name) => whole(lost, { name, value: '6.1', unit: '%' }).map((r) => r.id);
+  assert.deepEqual(named('ZORBLAX INDEX'), [lost.rows[0].id, 'ai:0']);
+  assert.deepEqual(named('ZORBLAX'), [...lost.rows.map((r) => r.id), 'ai:0']);
+});
+
+test('what the member did stays, and the answer for the same test is on the card twice', () => {
+  const page = pageOf([...LIPIDS, 'SODIUM  140  135-146 mmol/L']);
+  const [glucose, triglycerides, cholesterol] = page.rows;
+  const fixed = editRow(glucose, { value: '88', unit: 'mg/dL', range: '65-99' });
+  const rows = addRow([fixed, triglycerides, cholesterol], { entry: entryOf('sodium'), value: '140', unit: 'mmol/L', range: '' });
+  const after = reportRows(page.report, rows, parseReply(JSON.stringify([ANSWERS[0], { name: 'SODIUM', test: 'Sodium', value: '140', unit: 'mmol/L', range: '135-146' }])), dict);
+  assert.equal(after[0], fixed);
+  assert.equal(after.find((r) => r.origin === 'added'), rows.at(-1));
+  assert.deepEqual(fromAi(after).map((r) => [r.entry.id, ...r.issues]), [['glucose', 'duplicate'], ['sodium', 'duplicate']]);
+});
+
+test('a result given twice', () => {
+  const page = pageOf(LIPIDS);
+  assert.deepEqual(fromAi(whole(page, ANSWERS[0], ANSWERS[0])).map((r) => [r.id, ...r.issues]), [['ai:0']]);
+  assert.deepEqual(fromAi(whole(page, ANSWERS[0], { ...ANSWERS[0], value: '89' })).map((r) => r.issues.includes('duplicate')), [true, true]);
+});
+
+test('the dates in the answer for a whole report', () => {
+  const dated = (header, ...dates) => fromAi(whole(pageOf(LIPIDS, header), ...dates.map((collected, i) => ({ ...ANSWERS[i], collected }))))
+    .map((r) => [r.collected, r.issues.includes('check-ai')]);
+  assert.deepEqual(dated('Collected: 01/15/2026', '01/15/2026', '01/20/2026'), [[null, false], ['2026-01-20', true]]);
+  assert.deepEqual(dated(null, '01/20/2026', '01/20/2026'), [[null, false], [null, false]]);
+  assert.deepEqual(dated(null, '01/20/2026', '01/21/2026'), [['2026-01-20', true], ['2026-01-21', true]]);
+  assert.deepEqual(dated('Collected: 01/15/2026', '14/55/2026'), [[null, true]]);
 });
