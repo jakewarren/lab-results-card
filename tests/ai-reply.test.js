@@ -329,7 +329,15 @@ test('isPrinted finds the name with the result behind it', () => {
     ['FREE TESTOSTERONE  88', 'TESTOSTERONE', '88', '', '', false],
     ['SODIUM\nPOTASSIUM  4.2', 'SODIUM', '4.2', '', '', false],
     ['GLUCOSE  88  92', 'GLUCOSE', '92', '', '', false],
+    // The unit and the range may be on the next lines, but not on another result's.
+    ['GLUCOSE\n88\nmg/dL\n65-99', 'GLUCOSE', '88', 'mg/dL', '65-99', true],
+    ['GLUCOSE  88 mg/dL\n65-99', 'GLUCOSE', '88', 'mg/dL', '65-99', true],
+    ['GLUCOSE  88  65-99 mg/dL\nSODIUM  140  70-100', 'GLUCOSE', '88', 'mg/dL', '70-100', false],
+    ['NEUTROPHILS  55  %\nLYMPHOCYTES  35  %  20-40', 'NEUTROPHILS', '55', '%', '20-40', false],
+    ['NEUTROPHILS  55\nABSOLUTE NEUTROPHILS  3190  cells/uL', 'NEUTROPHILS', '55', 'cells/uL', '', false],
   ]) assert.equal(isPrinted(text, name, { value, unit, range }), printed, `${text} ${value}`);
+  // A name of a thousand words is no test's.
+  assert.equal(isPrinted('A B '.repeat(1000), 'A B '.repeat(500), { value: '1', unit: '', range: '' }), false);
 });
 
 /** A report that prints every cell on a line of its own, so that the page reads only the names. */
@@ -434,4 +442,23 @@ test('the dates in the answer for a whole report', () => {
   assert.deepEqual(dated(null, '01/20/2026', '01/20/2026'), [[null, false], [null, false]]);
   assert.deepEqual(dated(null, '01/20/2026', '01/21/2026'), [['2026-01-20', true], ['2026-01-21', true]]);
   assert.deepEqual(dated('Collected: 01/15/2026', '14/55/2026'), [[null, true]]);
+});
+
+test('a panel\'s heading ends the part about urine', () => {
+  const lipids = ANSWERS.slice(1);
+  const issues = (...lines) => fromAi(whole(pageOf([...lines, ...LIPIDS.slice(1)]), ...lipids)).map((r) => r.issues);
+  assert.deepEqual(issues('URINALYSIS, COMPLETE', 'COLOR  YELLOW  YELLOW', 'LIPID PANEL'), [[], []]);
+  assert.deepEqual(issues('URINALYSIS, COMPLETE', 'COLOR  YELLOW  YELLOW', 'HEAVY METALS PANEL, RANDOM URINE'), [['check-ai'], ['check-ai']]);
+  assert.deepEqual(issues('URINALYSIS, COMPLETE', 'COLOR  YELLOW  YELLOW'), [['check-ai'], ['check-ai']]);
+});
+
+test('a result printed with another one of the same test needs a check', () => {
+  const DATED = [[[40, 'Test'], [200, '01/10/2025'], [260, '01/20/2026'], [330, 'Reference Range']], [[40, 'GLUCOSE'], [200, '96'], [260, '88'], [330, '65-99 mg/dL']]];
+  for (const value of ['96', '88']) assert.deepEqual(fromAi(whole(review(itemsOf(DATED)), { ...ANSWERS[0], value })).map((r) => r.issues), [['check-ai']], value);
+  const issues = (value) => fromAi(whole(pageOf([...LIPIDS, 'EARLIER RESULTS', 'GLUCOSE  92  65-99 mg/dL']), { ...ANSWERS[0], value }, ANSWERS[2])).map((r) => r.issues);
+  assert.deepEqual([issues('92'), issues('88')], [[['check-ai'], []], [['check-ai'], []]]);
+  // The same result in another copy is no other result.
+  assert.deepEqual(fromAi(whole(pageOf([...LIPIDS, ...LIPIDS]), ...ANSWERS)).map(statusOf), ['ok', 'ok', 'ok']);
+  // Cells may be printed close together.
+  assert.deepEqual(fromAi(whole(pageOf([...LIPIDS, 'Previous ResultReference Range']), ANSWERS[0])).map((r) => r.issues), [['check-ai']]);
 });

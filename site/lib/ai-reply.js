@@ -1,7 +1,7 @@
 import { EXAMPLE_TEST } from './ai-prompt.js';
 import { isRepeat, rangeStatus, runChecks } from './checks.js';
 import { normalizeName } from './dictionary.js';
-import { BLOOD_TYPES, isRemark, readFlag, RESULT_WORD, UNFINISHED, URINE } from './results.js';
+import { BLOOD_TYPES, isOtherTable, isRemark, PANEL, readFlag, RESULT_WORD, UNFINISHED, URINE } from './results.js';
 import { isUnread, readValue, valueText } from './review-state.js';
 import { isDatedLike, isSameDate, normalizeUnit, parseCollected, parseRangeCell } from './values.js';
 
@@ -82,7 +82,7 @@ export function isSameTest(printed, entry) {
 const hasLookAlike = ({ name, entry, unit }, { pdfText }, dict) => dict.entries.some((e) => e !== entry && Object.hasOwn(e.codes, unit)
   && likeNames(name, e).some((n) => !e.context || pdfText.split('\n').some((line) => dict.match(n, line) === e)));
 
-/** Whether the row may be a result from urine: no blood test that the page is sure of stands between it and a line about urine above.
+/** Whether the row may be a result from urine: no blood test that the page is sure of, and no panel's heading, stands between it and a line about urine above.
  *  @param {Row} row @param {Report} report */
 function isBelowUrine({ rawText }, { pdfText, rows, otherRows }) {
   const [first] = rawText.split('\n');
@@ -90,7 +90,8 @@ function isBelowUrine({ rawText }, { pdfText, rows, otherRows }) {
   const blood = new Set(bloodTests.flatMap((r) => r.rawText.split('\n')));
   let isUrine = false;
   return pdfText.split('\n').some((line) => {
-    isUrine = URINE.test(line) || (isUrine && !blood.has(line));
+    // The page ends the part about urine at a panel's heading too.
+    isUrine = URINE.test(line) || (isUrine && !blood.has(line) && !PANEL.test(line));
     return isUrine && line === first;
   });
 }
@@ -185,16 +186,36 @@ const loose = (text) => escape(text.trim()).replace(/\s+/g, '\\s*').replace(/[-�
 // "g/dL" isn't in "mg/dL", nor "<200" in "<2000".
 const whole = (text) => new RegExp(`${/^\w/.test(text) ? '(?<![\\w/])' : ''}${loose(text)}${/\w$/.test(text) ? '(?![\\w/]|[.,]\\d)' : ''}`, 'i');
 
+const NUMBER = String.raw`(?:[<>≤≥]=?\s*)?\d[\d,]*(?:\.\d+)?`;
+
+/** Where the name starts a line or a cell, with a value of this pattern behind it in group 1; null for a name without letters or digits.
+ *  Only punctuation and flags between them: no sign, and no "1," of "1,188". The value doesn't go on as a number, range, ratio, date or "1+". */
+function namePattern(name, value) {
+  const words = name.match(/[a-z\d]+/gi);
+  // A longer one is no test's name, and too long for a pattern.
+  if (words?.length > 30) return null;
+  const result = value && `(?:[^\\w<>≤≥]|\\b(?:HH?|LL?|A)\\b)*?(?<![\\w.+-])(${value})(?![\\w+]|[.,]\\d|\\s*[-–/:]\\s*\\d)`;
+  return words && new RegExp(`(?:^|\\n|  )[^\\w\\n]*${words.join('[^a-z\\d]+')}(?![a-z\\d])${result}`, 'gi');
+}
+
+/** Whether the name starts a line or a cell with another number behind it too: an earlier result, or a copy that disagrees. */
+function hasOtherNumber(text, name, value) {
+  const bare = (t) => t.replace(/\s/g, '');
+  return [...text.matchAll(namePattern(name, NUMBER) ?? /(?!)/g)].some((m) => bare(m[1]) !== bare(value));
+}
+
 /** Where the name starts a line or a cell with this result behind it, or -1. Without a value, where the name alone does. */
 function findPrinted(text, name, { value = '', unit = '', range = '' } = {}) {
-  const words = name.match(/[a-z\d]+/gi);
-  if (!words) return -1;
-  // Only punctuation and flags between name and value: no sign, and no "1," of "1,188". The value doesn't go on as a number, range, ratio, date or "1+".
-  const result = value && `(?:[^\\w<>≤≥]|\\b(?:HH?|LL?|A)\\b)*?(?<![\\w.+-])${loose(value)}(?![\\w+]|[.,]\\d|\\s*[-–/:]\\s*\\d)`;
-  const printed = new RegExp(`(?:^|\\n|  )[^\\w\\n]*${words.join('[^a-z\\d]+')}(?![a-z\\d])${result}`, 'gi');
+  const printed = namePattern(name, value && loose(value));
+  if (!printed) return -1;
+  const fields = [unit, range].filter((t) => t.trim());
+  // The next two lines hold the unit and the range only if they hold no words of their own: in a table they are another result.
+  const isBare = (line) => !/[a-z]{2}/i.test(fields.reduce((rest, t) => rest.replace(whole(t), ''), line));
   for (const m of text.matchAll(printed)) {
-    const rest = text.slice(m.index + m[0].length).split('\n').slice(0, 3).join('\n');
-    if ([unit, range].every((t) => !t.trim() || whole(t).test(rest))) return m.index + m[0].search(/[a-z\d]/i);
+    const [line, ...next] = text.slice(m.index + m[0].length).split('\n');
+    const end = next.slice(0, 2).findIndex((l) => !isBare(l));
+    const rest = [line, ...next.slice(0, end < 0 ? 2 : end)].join('\n');
+    if (fields.every((t) => whole(t).test(rest))) return m.index + m[0].search(/[a-z\d]/i);
   }
   return -1;
 }
@@ -204,7 +225,9 @@ function findPrinted(text, name, { value = '', unit = '', range = '' } = {}) {
 export const isPrinted = (text, name, result) => findPrinted(text, name, result) >= 0;
 
 // A column or a list of earlier results.
-const EARLIER = /(?:^|\n|  )(?:prev(?:ious)?|prior|last)\W*(?:results?|values?)\b/i;
+const EARLIER = /(?:^|\n|  )(?:prev(?:ious)?|prior|last)\W*(?:result|value)/i;
+// In the PDF's text, cells are two spaces apart. isOtherTable only compares the places of cells, so an index will do for x.
+const isTable = (text) => isOtherTable({ text, cells: text.split('  ').map((cell, x) => ({ x, text: cell })) });
 
 /** @param {Answer} answer for a whole report @param {Report} report @param {Dict} dict
  *  @param {{isUnsure:boolean, day:string|null}} context day = the date that a row needs no date of its own for
@@ -238,6 +261,7 @@ function answerRow(answer, report, dict, { isUnsure, day }) {
     isUnsure,
     isGuessed: Boolean(entry) && !named,
     isNotPrinted: at < 0,
+    isOtherResult: Boolean(read) && hasOtherNumber(report.pdfText, name, row.value.text),
     // A flag is sure only where the number and the range say the same: runChecks compares them.
     isOtherFlag: answer.flag !== '' && !(given && given === row.flag && rangeStatus(row.value, row.range)),
     isOtherDate: row.collected !== null || (answer.collected !== '' && !date),
@@ -251,7 +275,8 @@ function answerRow(answer, report, dict, { isUnsure, day }) {
  *  @returns {Row[]} the rows, without the unread ones that the answer gives, followed by the answer's with ids ai:0, ai:1 and so on */
 export function reportRows(report, rows, answers, dict) {
   const dates = report.pdfText.split('\n').map(parseCollected).filter(Boolean);
-  const isUnsure = !report.hasText || report.otherReports > 0 || EARLIER.test(report.pdfText) || dates.some((d) => !isSameDate(d, dates[0]));
+  const isUnsure = !report.hasText || report.otherReports > 0 || EARLIER.test(report.pdfText) || report.pdfText.split('\n').some(isTable)
+    || dates.some((d) => !isSameDate(d, dates[0]));
   // Without the report's date, the answer's is the report's only if it has just one.
   const dated = answers.map((a) => parseCollected(`Collected: ${a.collected}`)).filter(Boolean);
   const isOne = dated.every((d) => isDatedLike(d, dated[0]) || isDatedLike(dated[0], d));
