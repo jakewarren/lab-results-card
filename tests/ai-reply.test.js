@@ -335,6 +335,10 @@ test('isPrinted finds the name with the result behind it', () => {
     ['GLUCOSE  88  65-99 mg/dL\nSODIUM  140  70-100', 'GLUCOSE', '88', 'mg/dL', '70-100', false],
     ['NEUTROPHILS  55  %\nLYMPHOCYTES  35  %  20-40', 'NEUTROPHILS', '55', '%', '20-40', false],
     ['NEUTROPHILS  55\nABSOLUTE NEUTROPHILS  3190  cells/uL', 'NEUTROPHILS', '55', 'cells/uL', '', false],
+    ['GLUCOSE  88\nK  4.2  3.5-5.3 mmol/L', 'GLUCOSE', '88', 'mmol/L', '', false],
+    ['GLUCOSE  88  mg/dL\nT4  7.2  4.5-12.0', 'GLUCOSE', '88', 'mg/dL', '4.5-12.0', false],
+    ['TRIGLYCERIDES\n160\nH\n<150 mg/dL', 'TRIGLYCERIDES', '160', 'mg/dL', '<150', true],
+    ['GLUCOSE  65 to 99 mg/dL', 'GLUCOSE', '65', '', '', false],
   ]) assert.equal(isPrinted(text, name, { value, unit, range }), printed, `${text} ${value}`);
   // A name of a thousand words is no test's.
   assert.equal(isPrinted('A B '.repeat(1000), 'A B '.repeat(500), { value: '1', unit: '', range: '' }), false);
@@ -390,6 +394,8 @@ test('in a PDF with earlier results, other dates or other reports, every result 
   for (const [label, lines, change] of [
     ['previous result', ['Test  Result  Previous Result  Reference Range', ...LIPIDS]],
     ['prior value', [...LIPIDS, 'Prior Value']],
+    ['previous alone', [...LIPIDS, 'Previous']],
+    ['prior alone', [...LIPIDS, 'Test  Prior  Reference Range']],
     ['two days', [...LIPIDS, 'HEMOGLOBIN A1C  Collected: 01/23/2026', 'HEMOGLOBIN A1C  5.4  <5.7 %']],
     ['another report', LIPIDS, { otherReports: 1 }],
   ]) {
@@ -397,8 +403,8 @@ test('in a PDF with earlier results, other dates or other reports, every result 
     const rows = whole({ ...page, report: { ...page.report, ...change } }, ...ANSWERS);
     assert.deepEqual(fromAi(rows).map((r) => r.issues), ANSWERS.map(() => ['check-ai']), label);
   }
-  // A received date isn't a collection date.
-  assert.deepEqual(fromAi(whole(pageOf([...LIPIDS, 'Received: 01/21/2026']), ...ANSWERS)).map(statusOf), ['ok', 'ok', 'ok']);
+  // A received date isn't a collection date, and a last name no earlier result.
+  assert.deepEqual(fromAi(whole(pageOf([...LIPIDS, 'Received: 01/21/2026', 'Last Name: DOE']), ...ANSWERS)).map(statusOf), ['ok', 'ok', 'ok']);
 });
 
 test('nothing in the answer for a whole report vanishes', () => {
@@ -461,4 +467,30 @@ test('a result printed with another one of the same test needs a check', () => {
   assert.deepEqual(fromAi(whole(pageOf([...LIPIDS, ...LIPIDS]), ...ANSWERS)).map(statusOf), ['ok', 'ok', 'ok']);
   // Cells may be printed close together.
   assert.deepEqual(fromAi(whole(pageOf([...LIPIDS, 'Previous ResultReference Range']), ANSWERS[0])).map((r) => r.issues), [['check-ai']]);
+});
+
+test('an earlier result in a column before the current one needs a check', () => {
+  // Header cells on one line where they have two spaces between them, results stacked.
+  const at = (...lines) => review(['Patient: DOE, JANE', 'Collected: 01/20/2026', ...lines]
+    .flatMap((l, y) => l.split('  ').map((str, x) => ({ page: 1, x: 40 + 160 * x, y: 100 + 12 * y, w: 5 * str.length, h: 8, str }))));
+  const BODY = ['GLUCOSE', '92', '88', '65-99 mg/dL'];
+  for (const header of [['Test', 'Previous', 'Current', 'Reference Range'], ['Test  Prior  Current  Reference Range'], ['Test', '01/10/2025', '01/20/2026', 'Reference Range']]) {
+    for (const value of ['92', '88']) assert.deepEqual(fromAi(whole(at(...header, ...BODY), { ...ANSWERS[0], value })).map((r) => r.issues), [['check-ai']], `${header} ${value}`);
+  }
+  // A unit that starts with a number isn't a result.
+  const wbc = { ...ANSWERS[0], name: 'WBC', test: 'White blood cell count', value: '6.1', unit: '10*3/uL', range: '3.8-10.8' };
+  assert.deepEqual(fromAi(whole(pageOf(['WBC  6.1  10*3/uL  3.8-10.8']), wbc)).map(statusOf), ['ok']);
+});
+
+test('a name that urine tests share needs a check below a line about urine, or right above one', () => {
+  const CMP = ['GLUCOSE  88  65-99 mg/dL', 'SODIUM  140  135-146 mmol/L'];
+  const UA = ['URINALYSIS, COMPLETE', 'COLOR  YELLOW  YELLOW'];
+  const answers = [ANSWERS[0], { name: 'SODIUM', test: 'Sodium', value: '140', unit: 'mmol/L', range: '135-146' }];
+  const statuses = (...lines) => fromAi(whole(pageOf(lines), ...answers)).map(statusOf);
+  assert.deepEqual(statuses(...CMP, ...UA), ['ok', 'ok']);
+  assert.deepEqual(statuses(...UA, 'COMPREHENSIVE METABOLIC PANEL', ...CMP), ['attention', 'attention']);
+  // A panel's heading doesn't end the part about urine for these.
+  const page = read([[30, 'URINALYSIS, COMPLETE']], [[30, 'CHEMISTRY']], 'CREAT  120  20-320 mg/dL');
+  const [row] = fill(page, { row: page.rows.at(-1).id, test: 'Creatinine', value: '120', unit: 'mg/dL', range: '20-320' }).rows.slice(-1);
+  assert.deepEqual([row.entry.id, ...row.issues], ['creatinine', 'check-ai']);
 });

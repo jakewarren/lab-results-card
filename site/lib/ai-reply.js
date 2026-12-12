@@ -77,10 +77,16 @@ export function isSameTest(printed, entry) {
   return !UNFINISHED.test(printed) && likeNames(printed, entry).some(isWhole);
 }
 
-/** Whether the name may be another test's, one with a code for this unit: CREAT is also urine creatinine if a line of the PDF is about urine.
+/** Whether the name may be another test's, one with a code for this unit: CREAT is also urine creatinine below a line about urine, or right above one.
+ *  A panel's heading doesn't end the part about urine here: "URINALYSIS" may stand above "CHEMISTRY". Every line counts for a row that isn't printed.
  *  @param {Row} row @param {Report} report @param {Dict} dict */
-const hasLookAlike = ({ name, entry, unit }, { pdfText }, dict) => dict.entries.some((e) => e !== entry && Object.hasOwn(e.codes, unit)
-  && likeNames(name, e).some((n) => !e.context || pdfText.split('\n').some((line) => dict.match(n, line) === e)));
+function hasLookAlike({ name, entry, unit, rawText }, { pdfText }, dict) {
+  const lines = pdfText.split('\n');
+  const at = rawText ? lines.lastIndexOf(rawText.split('\n').at(-1)) : -1;
+  const near = at < 0 ? lines : lines.slice(0, at + 3);
+  return dict.entries.some((e) => e !== entry && Object.hasOwn(e.codes, unit)
+    && likeNames(name, e).some((n) => !e.context || near.some((line) => dict.match(n, line) === e)));
+}
 
 /** Whether the row may be a result from urine: no blood test that the page is sure of, and no panel's heading, stands between it and a line about urine above.
  *  @param {Row} row @param {Report} report */
@@ -187,21 +193,24 @@ const loose = (text) => escape(text.trim()).replace(/\s+/g, '\\s*').replace(/[-�
 const whole = (text) => new RegExp(`${/^\w/.test(text) ? '(?<![\\w/])' : ''}${loose(text)}${/\w$/.test(text) ? '(?![\\w/]|[.,]\\d)' : ''}`, 'i');
 
 const NUMBER = String.raw`(?:[<>≤≥]=?\s*)?\d[\d,]*(?:\.\d+)?`;
+const FLAG = String.raw`\b(?:HH?|LL?|A)\b`;
 
 /** Where the name starts a line or a cell, with a value of this pattern behind it in group 1; null for a name without letters or digits.
- *  Only punctuation and flags between them: no sign, and no "1," of "1,188". The value doesn't go on as a number, range, ratio, date or "1+". */
+ *  Only punctuation and flags between them: no sign, and no "1," of "1,188". The value doesn't go on as a number, range, ratio, date or "1+", nor "65 to 99". */
 function namePattern(name, value) {
   const words = name.match(/[a-z\d]+/gi);
   // A longer one is no test's name, and too long for a pattern.
   if (words?.length > 30) return null;
-  const result = value && `(?:[^\\w<>≤≥]|\\b(?:HH?|LL?|A)\\b)*?(?<![\\w.+-])(${value})(?![\\w+]|[.,]\\d|\\s*[-–/:]\\s*\\d)`;
+  const result = value && `(?:[^\\w<>≤≥]|${FLAG})*?(?<![\\w.+-])(${value})(?![\\w+]|[.,]\\d|\\s*[-–/:]\\s*\\d|\\s+to\\s+\\d)`;
   return words && new RegExp(`(?:^|\\n|  )[^\\w\\n]*${words.join('[^a-z\\d]+')}(?![a-z\\d])${result}`, 'gi');
 }
 
-/** Whether the name starts a line or a cell with another number behind it too: an earlier result, or a copy that disagrees. */
+/** Whether the name starts a line or a cell with another number behind it too: an earlier result, or a copy that disagrees.
+ *  Or the value has a bare number right behind it: the current result, after an earlier one. Not a range, nor a unit such as "10*3/uL". */
 function hasOtherNumber(text, name, value) {
   const bare = (t) => t.replace(/\s/g, '');
-  return [...text.matchAll(namePattern(name, NUMBER) ?? /(?!)/g)].some((m) => bare(m[1]) !== bare(value));
+  const next = namePattern(name, `${loose(value)}(?:\\s|${FLAG})+\\d[\\d,]*(?:\\.\\d+)?(?![\\w.*^/]|\\s*[-–]\\s*\\d)`);
+  return [...text.matchAll(namePattern(name, NUMBER) ?? /(?!)/g)].some((m) => bare(m[1]) !== bare(value)) || Boolean(next?.test(text));
 }
 
 /** Where the name starts a line or a cell with this result behind it, or -1. Without a value, where the name alone does. */
@@ -209,10 +218,10 @@ function findPrinted(text, name, { value = '', unit = '', range = '' } = {}) {
   const printed = namePattern(name, value && loose(value));
   if (!printed) return -1;
   const fields = [unit, range].filter((t) => t.trim());
-  // The next two lines hold the unit and the range only if they hold no words of their own: in a table they are another result.
-  const isBare = (line) => !/[a-z]{2}/i.test(fields.reduce((rest, t) => rest.replace(whole(t), ''), line));
+  // The next two lines hold the unit and the range only if nothing but flags is left of them: in a table they are another result, "K" or "T4" too.
+  const isBare = (line) => !/[a-z\d]/i.test(fields.reduce((rest, t) => rest.replace(whole(t), ''), line).replace(new RegExp(FLAG, 'g'), ''));
   for (const m of text.matchAll(printed)) {
-    const [line, ...next] = text.slice(m.index + m[0].length).split('\n');
+    const [line, ...next] = text.slice(m.index + m[0].length).split('\n', 3);
     const end = next.slice(0, 2).findIndex((l) => !isBare(l));
     const rest = [line, ...next.slice(0, end < 0 ? 2 : end)].join('\n');
     if (fields.every((t) => whole(t).test(rest))) return m.index + m[0].search(/[a-z\d]/i);
@@ -224,8 +233,8 @@ function findPrinted(text, name, { value = '', unit = '', range = '' } = {}) {
  *  @returns {boolean} whether the name starts a line or a cell, with the value behind it and the unit and range near */
 export const isPrinted = (text, name, result) => findPrinted(text, name, result) >= 0;
 
-// A column or a list of earlier results.
-const EARLIER = /(?:^|\n|  )(?:prev(?:ious)?|prior|last)\W*(?:result|value)/i;
+// A column or a list of earlier results. A cell may say just "Previous", but not just "Last": "Last Name".
+const EARLIER = /(?:^|\n|  )(?:(?:prev(?:ious)?|prior)(?:$|\n|  |\W*(?:result|value))|last\W*(?:result|value))/i;
 // In the PDF's text, cells are two spaces apart. isOtherTable only compares the places of cells, so an index will do for x.
 const isTable = (text) => isOtherTable({ text, cells: text.split('  ').map((cell, x) => ({ x, text: cell })) });
 
