@@ -1,4 +1,4 @@
-import { EXAMPLE_TEST } from './ai-prompt.js';
+import { EXAMPLE } from './ai-prompt.js';
 import { isRepeat, rangeStatus, runChecks } from './checks.js';
 import { normalizeName } from './dictionary.js';
 import { BLOOD_TYPES, isOtherTable, isRemark, PANEL, readFlag, RESULT_WORD, UNFINISHED, URINE } from './results.js';
@@ -42,7 +42,7 @@ export function parseReply(text) {
   const found = readLists(plain) ?? readLists(plain.replace(/[“”]/g, '"'));
   if (!found) throw new Error('Cut off');
   const answers = found.map((o) => Object.fromEntries(FIELDS.map((field) => [field, String(o?.[field] ?? '').trim()])))
-    .filter((a) => a.test !== EXAMPLE_TEST && Object.values(a).some(Boolean))
+    .filter((a) => Object.entries(EXAMPLE).some(([field, text]) => a[field] !== text) && Object.values(a).some(Boolean))
     // The text to copy shows the labels in brackets.
     .map((a) => ({ ...a, row: a.row.replace(/^\[(.*)\]$/, '$1') }));
   if (!answers.length) throw new Error('Not a list');
@@ -162,7 +162,8 @@ function fillRow(row, answers, report, dict) {
 /** Runs the checks on the new rows among these. All others stay as they are.
  *  @param {Report} report @param {Row[]} rows @param {Set<Row>} added the new ones @returns {Row[]} */
 function checkAdded(report, rows, added) {
-  const context = rows.filter((r) => !r.excluded);
+  // A new one that is left out is checked too, for when the member includes it again.
+  const context = rows.filter((r) => !r.excluded || added.has(r));
   // The page didn't know these tests in the other copies either. There the same name is the same test.
   const otherRows = report.otherRows.flatMap((o) => {
     const same = [...added].filter((r) => !o.entry && o.value && normalizeName(r.name) === normalizeName(o.name));
@@ -213,7 +214,7 @@ function namePattern(name, value) {
  *  Or the value has a bare number right behind it: the current result, after an earlier one. Not a range, nor a unit such as "10*3/uL". */
 function hasOtherNumber(text, name, value) {
   const bare = (t) => t.replace(/\s/g, '');
-  const next = namePattern(name, `${loose(value)}(?:\\s|${FLAG})+\\d[\\d,]*(?:\\.\\d+)?(?![\\w.*^/]|\\s*[-–]\\s*\\d)`);
+  const next = namePattern(name, `${loose(value)}(?:\\s|${FLAG})+\\d[\\d,]*(?:\\.\\d+)?(?![\\w.]|[*^]\\d|\\/|\\s*[-–]\\s*\\d)`);
   return [...text.matchAll(namePattern(name, NUMBER) ?? /(?!)/g)].some((m) => bare(m[1]) !== bare(value)) || Boolean(next?.test(text));
 }
 
@@ -301,11 +302,13 @@ export function reportRows(report, rows, answers, dict) {
     if (row && !found.some((o) => key(o) === key(row))) found.push({ ...row, id: `ai:${found.length}` });
   }
   // Each answer takes the place of one row of the page's that has its test, or with no test the same name, and no value.
+  // One the member left out stays left out.
   const given = new Set();
-  for (const row of found) {
+  const answered = found.map((row) => {
     const isSame = (r) => (r.entry ? r.entry.id === row.entry?.id : normalizeName(r.name) === normalizeName(row.name));
-    const lost = rows.find((r) => !given.has(r) && r.origin === 'parser' && !r.value && isUnread(r) && isSame(r));
+    const lost = rows.find((r) => !given.has(r) && r.origin === 'parser' && !r.value && (isUnread(r) || r.excluded) && isSame(r));
     if (lost) given.add(lost);
-  }
-  return checkAdded(report, [...rows.filter((r) => !given.has(r)), ...found], new Set(found));
+    return lost?.excluded ? { ...row, excluded: true } : row;
+  });
+  return checkAdded(report, [...rows.filter((r) => !given.has(r)), ...answered], new Set(answered));
 }

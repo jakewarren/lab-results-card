@@ -228,7 +228,7 @@ export function renderReview(container, state, dict, onChange, ask) {
       try {
         rows = row ? state.rows.map((r) => (r === row ? editRow(row, fields) : r)) : addRow(state.rows, fields);
       } catch (error) {
-        if (!(error.message in ERRORS)) throw error;
+        if (!Object.hasOwn(ERRORS, error.message)) throw error;
         return showError(...ERRORS[error.message]);
       }
       dialog.onclose = null;

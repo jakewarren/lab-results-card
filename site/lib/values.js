@@ -28,7 +28,9 @@ export const UCUM_UNITS = new Set(Object.values(UNIT_MAP));
 /** @param {string} text unit as printed @returns {string} UCUM unit if known, else trimmed text */
 export function normalizeUnit(text) {
   const t = text.replace(/\(calc\)|of total hgb|\b(neg|pos)\b/gi, '').trim();
-  return UNIT_MAP[t.toLowerCase()] ?? t;
+  const key = t.toLowerCase();
+  // An answer may say "constructor": only the map's own units are units.
+  return Object.hasOwn(UNIT_MAP, key) ? UNIT_MAP[key] : t;
 }
 
 // UCUM unit -> as labs print it, where the two differ much. Each must be read back as the same unit.
@@ -42,7 +44,7 @@ const PRINTED_UNITS = {
 };
 
 /** @param {string} unit of a row @returns {string} for the member to compare with the PDF, never for the card */
-export const unitText = (unit) => PRINTED_UNITS[unit] ?? unit;
+export const unitText = (unit) => (Object.hasOwn(PRINTED_UNITS, unit) ? PRINTED_UNITS[unit] : unit);
 
 const NUM = String.raw`(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?|\.\d+`;
 const CMP = String.raw`<\s*OR\s*=|>\s*OR\s*=|<=|>=|<|>`;

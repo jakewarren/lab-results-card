@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { fillRows, isPrinted, isSameTest, parseReply, reportRows } from '../site/lib/ai-reply.js';
-import { linesPrompt } from '../site/lib/ai-prompt.js';
+import { linesPrompt, reportPrompt } from '../site/lib/ai-prompt.js';
 import { runChecks } from '../site/lib/checks.js';
 import { readReport } from '../site/lib/report.js';
 import { addRow, confirmRow, editRow, excludeRow, statusOf } from '../site/lib/review-state.js';
@@ -49,6 +49,10 @@ test('parseReply finds the list in whatever is pasted', () => {
   assert.deepEqual(parseReply(`${one}\nPart 2:\n${two}`), [answer, { ...answer, row: '0:4' }]);
   assert.deepEqual(parseReply('[{"row": " 0:3 ", "name": "SO-CALLED “X” [A]", "flag": "[H]"}]'), [{ ...answer, name: 'SO-CALLED “X” [A]', test: '', value: '', flag: '[H]' }]);
   assert.deepEqual(parseReply(`${linesPrompt(read(CHOL).rows, dict)}\n${one}`), [answer]);
+  assert.deepEqual(parseReply(`${reportPrompt('GLUCOSE  88', dict)}\n${one}`), [answer]);
+  // An answer that keeps the example's test, but not its result, is the AI's own.
+  const kept = { ...answer, test: 'name from the list of tests', value: '7.2' };
+  assert.deepEqual(parseReply(JSON.stringify([kept])), [kept]);
 });
 
 test('parseReply allows for what phones and chats add', () => {
@@ -435,6 +439,17 @@ test('what the member did stays, and the answer for the same test is on the card
   assert.deepEqual(fromAi(after).map((r) => [r.entry.id, ...r.issues]), [['glucose', 'duplicate'], ['sodium', 'duplicate']]);
 });
 
+test('a test the member left out stays left out, and nothing vanishes', () => {
+  const page = pageOf(['GLUCOSE  88  65-99 mg/dL', 'SODIUM  140  135-146 mmol/L']);
+  const rows = page.rows.map((r) => (r.entry.id === 'sodium' ? excludeRow(r) : r));
+  const after = whole({ ...page, rows }, ANSWERS[0], { name: 'SODIUM', test: 'Sodium', value: '140', unit: 'mmol/L', range: '135-146', collected: '01/20/2026' });
+  assert.deepEqual(after.map((r) => [r.id, r.entry.id, r.value?.text, statusOf(r), ...r.issues]), [['ai:0', 'glucose', '88', 'ok'], ['ai:1', 'sodium', '140', 'excluded']]);
+  // Without a test, the same name.
+  const lost = read('GLUCOSE  88  65-99 mg/dL', [[250, 'ZORBLAX INDEX'], [330, '6.1 %']]);
+  const left = whole({ ...lost, rows: lost.rows.map((r) => (r.entry ? r : excludeRow(r))) }, { name: 'ZORBLAX INDEX', value: '6.1', unit: '%' });
+  assert.deepEqual(left.map((r) => [r.id, r.value?.text, statusOf(r)]), [[lost.rows[0].id, '88', 'ok'], ['ai:0', '6.1', 'excluded']]);
+});
+
 test('a result given twice', () => {
   const page = pageOf(LIPIDS);
   assert.deepEqual(fromAi(whole(page, ANSWERS[0], ANSWERS[0])).map((r) => [r.id, ...r.issues]), [['ai:0']]);
@@ -477,6 +492,10 @@ test('an earlier result in a column before the current one needs a check', () =>
   for (const header of [['Test', 'Previous', 'Current', 'Reference Range'], ['Test  Prior  Current  Reference Range'], ['Test', '01/10/2025', '01/20/2026', 'Reference Range']]) {
     for (const value of ['92', '88']) assert.deepEqual(fromAi(whole(at(...header, ...BODY), { ...ANSWERS[0], value })).map((r) => r.issues), [['check-ai']], `${header} ${value}`);
   }
+  // A mark on the current result doesn't hide it. On one line, only the answer's row counts here.
+  const marked = (line, answer) => whole({ ...read(line), rows: [] }, answer).map((r) => r.issues);
+  assert.deepEqual(marked('GLUCOSE  92  88*  65-99 mg/dL', { ...ANSWERS[0], value: '92' }), [['check-ai']]);
+  assert.deepEqual(marked('GLUCOSE  88*  65-99 mg/dL', { ...ANSWERS[0], value: '88' }), [[]]);
   // A unit that starts with a number isn't a result.
   const wbc = { ...ANSWERS[0], name: 'WBC', test: 'White blood cell count', value: '6.1', unit: '10*3/uL', range: '3.8-10.8' };
   assert.deepEqual(fromAi(whole(pageOf(['WBC  6.1  10*3/uL  3.8-10.8']), wbc)).map(statusOf), ['ok']);
@@ -493,6 +512,15 @@ test('a name that urine tests share needs a check below a line about urine, or r
   const page = read([[30, 'URINALYSIS, COMPLETE']], [[30, 'CHEMISTRY']], 'CREAT  120  20-320 mg/dL');
   const [row] = fill(page, { row: page.rows.at(-1).id, test: 'Creatinine', value: '120', unit: 'mg/dL', range: '20-320' }).rows.slice(-1);
   assert.deepEqual([row.entry.id, ...row.issues], ['creatinine', 'check-ai']);
+});
+
+test('answer text that names a property of every object is only text', () => {
+  for (const unit of ['__proto__', 'constructor', 'toString']) {
+    const row = fillOne('GLUCOSE  HEMOLYZED', { test: 'Glucose', value: '105', unit });
+    assert.deepEqual([row.value.text, row.unit, ...row.issues], ['105', unit, 'check-ai', 'not-in-pdf', 'unit-unexpected'], unit);
+    const [found] = fromAi(whole(pageOf(LIPIDS), { ...ANSWERS[0], unit }));
+    assert.equal(found.unit, unit);
+  }
 });
 
 test('an answer that names the line fills it, if only one unread row has that name', () => {

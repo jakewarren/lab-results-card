@@ -78,6 +78,8 @@ test('normalizeUnit', () => {
     'mg/L FEU': 'mg/L{FEU}', 'mcg/mL FEU': 'ug/mL{FEU}', 'ug/mL FEU': 'ug/mL{FEU}', 'ng/mL FEU': 'ng/mL{FEU}', 'ng/mL DDU': 'ng/mL{DDU}',
   };
   for (const [k, v] of Object.entries(cases)) assert.equal(normalizeUnit(k), v, k);
+  // Text that names a property of every object is only text.
+  for (const t of ['__proto__', 'constructor', 'toString']) assert.equal(normalizeUnit(t), t);
   assert.ok(UCUM_UNITS.has('mg/dL'));
 });
 
@@ -136,4 +138,5 @@ test('unitText: every unit as labs print it', () => {
     assert.equal(normalizeUnit(unitText(unit)), unit);
   }
   assert.deepEqual(['m[IU]/L', '10*3/uL', 'mg/dL', '', 'widgets/hr'].map(unitText), ['mIU/L', 'Thousand/uL', 'mg/dL', '', 'widgets/hr']);
+  assert.deepEqual(['__proto__', 'constructor'].map(unitText), ['__proto__', 'constructor']);
 });

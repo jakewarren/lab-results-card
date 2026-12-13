@@ -64,7 +64,7 @@ export function openAi(dialog, { prompt, kind, use }) {
     try {
       show = use($('answer').value);
     } catch (error) {
-      if (!(error.message in ERRORS)) throw error;
+      if (!Object.hasOwn(ERRORS, error.message)) throw error;
       showError(ERRORS[error.message]);
       return $('answer').focus();
     }
