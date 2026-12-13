@@ -8,6 +8,7 @@ export const EXAMPLE_TEST = 'name from the list of tests';
 const SHARED_RULES = [
   '"test" is the name in the list of tests that means exactly the same measurement, copied letter for letter. Use null if there is none or you aren\'t sure. Blood, red blood cells and urine are different measurements. So are free and total, and a percentage and a count.',
   '"value", "unit", "range" and "flag" are text in quotes, copied exactly as printed, with signs such as <. Don\'t convert, round, calculate or correct anything. Use null for what isn\'t printed.',
+  '"flag" is a mark that the result is out of range, such as H or L. Not a lab\'s code.',
 ];
 
 /** @param {string[]} rules @returns {string} */
@@ -23,8 +24,8 @@ export function linesPrompt(rows, dict) {
   const lines = rows.filter(isUnread).map((r) => `[${r.id}] ${r.rawText}`).join('\n');
   return prompt(
     'The lines at the end are from a lab report. A program couldn\'t read them or doesn\'t know the test. Tell me what they say.\n\nAnswer with only a JSON list in a code block, with one object for each label in square brackets:',
-    `[{"row": "label", "test": "${EXAMPLE_TEST}", "value": "6.1", "unit": "%", "range": "5.0-9.0", "flag": null}]`,
-    ['"row" is the label, without the brackets.', ...SHARED_RULES, 'Leave out a label whose lines show no result.'],
+    `[{"row": "0:1", "test": "${EXAMPLE_TEST}", "value": "6.1", "unit": "%", "range": "5.0-9.0", "flag": null}]`,
+    ['"row" is the label in square brackets at the start of each line, such as 0:1, without the brackets. Not the test\'s name.', ...SHARED_RULES, 'Leave out a label whose lines show no result.'],
     dict.entries,
     `LINES:\n${lines}`,
   );

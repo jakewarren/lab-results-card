@@ -181,7 +181,11 @@ function checkAdded(report, rows, added) {
  *  @param {Report} report @param {Row[]} rows of the review as they are now @param {Answer[]} answers @param {Dict} dict
  *  @returns {{rows:Row[], filled:string[]}} filled = ids of the changed rows */
 export function fillRows(report, rows, answers, dict) {
-  const next = rows.map((row) => (isUnread(row) ? fillRow(row, answers.filter((a) => a.row === row.id), report, dict) : row));
+  // An answer that names the line instead of its label counts, if only one unread row has that name.
+  const unread = rows.filter(isUnread);
+  const isNamed = (a, row) => !rows.some((r) => r.id === a.row) && normalizeName(a.row) === normalizeName(row.name)
+    && unread.filter((r) => normalizeName(r.name) === normalizeName(row.name)).length === 1;
+  const next = rows.map((row) => (isUnread(row) ? fillRow(row, answers.filter((a) => a.row === row.id || isNamed(a, row)), report, dict) : row));
   const added = new Set(next.filter((r, i) => r !== rows[i]));
   return { rows: checkAdded(report, next, added), filled: [...added].map((r) => r.id) };
 }

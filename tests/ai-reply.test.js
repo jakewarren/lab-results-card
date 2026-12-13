@@ -494,3 +494,12 @@ test('a name that urine tests share needs a check below a line about urine, or r
   const [row] = fill(page, { row: page.rows.at(-1).id, test: 'Creatinine', value: '120', unit: 'mg/dL', range: '20-320' }).rows.slice(-1);
   assert.deepEqual([row.entry.id, ...row.issues], ['creatinine', 'check-ai']);
 });
+
+test('an answer that names the line fills it, if only one unread row has that name', () => {
+  const answer = { row: 'CHOL, TOT', ...GOOD };
+  const page = read(CHOL);
+  const { rows, filled } = fill(page, answer);
+  assert.deepEqual(filled, [page.rows[0].id]);
+  assert.equal(rows[0].origin, 'ai');
+  for (const other of [read(CHOL, CHOL), read(LOST)]) assert.deepEqual(fill(other, answer).filled, []);
+});
