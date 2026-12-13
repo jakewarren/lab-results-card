@@ -26,6 +26,9 @@ export const isMissing = (row) => ['unrecognized', 'skipped'].includes(statusOf(
 /** @param {Row} row @returns {boolean} whether the page couldn't read or recognize it, and it still blocks the card */
 export const isUnread = (row) => isMissing(row) && needsAttention(row);
 
+/** @param {Row} row @returns {boolean} whether the member sees what the PDF prints there: beside a result that the card can't use as it is, or that the AI read */
+export const showsPdf = (row) => (isMissing(row) || row.issues.includes('check-ai')) && statusOf(row) !== 'excluded' && Boolean(row.rawText);
+
 /** @param {string} low @param {string} high @returns {string} text for parseRangeCell */
 export function rangeText(low, high) {
   low = low.trim();

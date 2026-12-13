@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  statusOf, needsAttention, isMissing, isUnread, valueText, editRow, confirmRow, excludeRow, includeRow, excludeUnread, addRow, rangeText, editCollected, canCreateCard, cardRows,
+  statusOf, needsAttention, isMissing, isUnread, showsPdf, valueText, editRow, confirmRow, excludeRow, includeRow, excludeUnread, addRow, rangeText, editCollected, canCreateCard, cardRows,
 } from '../site/lib/review-state.js';
 import { parseRangeCell } from '../site/lib/values.js';
 import { buildBundle } from '../site/lib/fhir.js';
@@ -38,6 +38,14 @@ test('needsAttention', () => {
 test('isMissing', () => {
   const rows = [row({ entry: null }), row({ value: null, issues: ['not-read'] }), row({ value: null }), row(), row({ issues: ['duplicate'] }), row({ entry: null, origin: 'edited' })];
   assert.deepEqual(rows.map(isMissing), [true, true, true, false, false, false]);
+});
+
+test('showsPdf: beside a result that wasn\'t read, and one that the AI read', () => {
+  const rows = [
+    row({ value: null, issues: ['not-read'], rawText: 'GLUCOSE  HEMOLYZED' }), row({ origin: 'ai', issues: ['check-ai'], rawText: 'GLUCOSE  131' }),
+    row({ origin: 'ai', issues: ['check-ai'] }), row({ rawText: 'GLUCOSE  131' }), row({ value: null, issues: ['not-read'], rawText: 'GLUCOSE', excluded: true }),
+  ];
+  assert.deepEqual(rows.map(showsPdf), [true, true, false, false, false]);
 });
 
 test('edit clears issues and marks edited', () => {

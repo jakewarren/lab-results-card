@@ -160,8 +160,8 @@ summary { min-height: 2.75rem; padding: .6rem 0; border-top: 1px solid var(--lin
   .panes { display: block; }
   [data-step=pick] #result, [data-step=result] #pick { display: none; }
   #back { display: block; margin-bottom: 1rem; }
-  /* The list of tests is long: the way out stays in view. */
-  [data-step=pick] #cancel { position: sticky; bottom: 0; box-shadow: 0 .25rem 0 1rem var(--box); }
+  /* The list of tests and the AI's text are long, and iPhones have no Escape key: the way out stays in view. */
+  [data-step=pick] #cancel, #ai-cancel { position: sticky; bottom: 0; box-shadow: 0 .25rem 0 1rem var(--box); }
 }
 
 /* Each pane scrolls by itself, so that Cancel stays in view. The padding leaves room for focus outlines. */

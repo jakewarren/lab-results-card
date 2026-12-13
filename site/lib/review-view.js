@@ -2,7 +2,7 @@ import { askFor } from './ai-view.js';
 import { normalizeName } from './dictionary.js';
 import { unitText } from './values.js';
 import {
-  statusOf, needsAttention, isMissing, valueText, rangeText, editRow, confirmRow, excludeRow, includeRow, excludeUnread, addRow, editCollected, canCreateCard,
+  statusOf, needsAttention, isMissing, showsPdf, valueText, rangeText, editRow, confirmRow, excludeRow, includeRow, excludeUnread, addRow, editCollected, canCreateCard,
 } from './review-state.js';
 
 /** @typedef {import('./results.js').Row} Row */
@@ -71,7 +71,7 @@ function rowElement(row, reportDate) {
 
   const lines = statusLines(row).map(([icon, text]) => el('p', {}, el('span', { 'aria-hidden': 'true' }, `${icon} `), text));
   const cell = el('td', { role: 'cell', class: 'status' }, el('div', { id: `status-${id}` }, ...lines));
-  if (isMissing(row) && status !== 'excluded' && row.rawText) cell.append(el('p', { class: 'detail' }, 'Your PDF shows:'), el('p', { class: 'raw' }, row.rawText));
+  if (showsPdf(row)) cell.append(el('p', { class: 'detail' }, 'Your PDF shows:'), el('p', { class: 'raw' }, row.rawText));
   const buttons = [];
   if (status === 'excluded') buttons.push(button('Include again', 'toggle'));
   else {

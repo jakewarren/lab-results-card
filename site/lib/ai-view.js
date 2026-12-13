@@ -4,7 +4,7 @@ import { isUnread } from './review-state.js';
 
 const KINDS = {
   lines: "The box holds only the lines we couldn't read.",
-  text: 'The box holds your whole report, with your name and date of birth. You can delete those before you copy.',
+  text: "The box holds your whole report: your name, date of birth and everything else printed on it. You can delete what you don't want to share before you copy.",
   scan: 'Your PDF has your name and date of birth on it. Attach it to your message along with this text.',
 };
 const ERRORS = {
