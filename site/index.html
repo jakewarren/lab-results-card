@@ -10,12 +10,20 @@
 </head>
 <body>
   <header>
-    <h1>Lab results for Apple Health</h1>
+    <div class="title">
+      <svg class="mark" width="40" height="40" viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+        <path d="M10 4h14l8 8v24H10z"/>
+        <path d="M24 4v8h8"/>
+        <path d="M14 25h4l2-6 3 10 2-4h3"/>
+      </svg>
+      <h1>Lab results for Apple Health</h1>
+    </div>
     <p>Turn the PDF of your lab report into a card that Apple Health can import. Your report stays on this device, unless you choose to ask your own AI about it.</p>
     <p class="notice">Not a medical device. Not from your lab. Check every value against your original report. Apple Health only lets you delete a whole import, not single results.</p>
   </header>
 
   <main>
+    <h2 class="step">Choose your report</h2>
     <div class="field">
       <label for="file">Your lab report (PDF)</label>
       <input id="file" type="file" accept="application/pdf" autocomplete="off">
@@ -25,6 +33,7 @@
     <div id="notes" role="status"></div>
 
     <section id="review" aria-label="Review" hidden>
+      <h2 class="step">Check the results</h2>
       <fieldset>
         <legend>Check your details</legend>
         <div class="field">
@@ -50,7 +59,7 @@
       </fieldset>
 
       <section id="attention">
-        <h2 id="attention-title"></h2>
+        <h3 id="attention-title"></h3>
         <!-- The roles keep it a table for screen readers when the rows become cards. -->
         <table role="table" aria-labelledby="attention-title">
           <thead role="rowgroup">
@@ -61,7 +70,7 @@
       </section>
 
       <section id="others">
-        <h2 id="others-title" tabindex="-1"></h2>
+        <h3 id="others-title" tabindex="-1"></h3>
         <table role="table" aria-labelledby="others-title">
           <thead role="rowgroup">
             <tr role="row"><th role="columnheader">Test</th><th role="columnheader">Result</th><th role="columnheader">Range</th><th role="columnheader">Status</th></tr>
@@ -76,6 +85,7 @@
         <button type="button" data-key="ai" hidden></button>
         <button type="button" data-key="unread">Leave out all results we couldn't read or recognize</button>
       </div>
+      <h2 class="step">Create the card</h2>
       <div class="actions">
         <button id="create" type="button" class="primary" aria-describedby="reason">Create card</button>
         <p id="reason"></p>
@@ -158,8 +168,8 @@
       <button id="ai-cancel" type="button">Cancel</button>
     </dialog>
 
-    <section>
-      <h2 id="import" tabindex="-1">Add the card to Apple Health</h2>
+    <section id="finish">
+      <h2 id="import" class="step" tabindex="-1">Add it to Apple Health</h2>
       <p>Save the file, then open it from the Files app and choose Share › Health. Opening it straight from iCloud Drive doesn't work.</p>
     </section>
   </main>
