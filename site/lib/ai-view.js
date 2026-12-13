@@ -76,5 +76,7 @@ export function openAi(dialog, { prompt, kind, use }) {
   dialog.onclose = () => opener?.focus();
 
   dialog.showModal();
+  // The box keeps where it was scrolled to, by the member or by selecting it all.
+  $('question').scrollTop = 0;
   $('ai-title').focus();
 }

@@ -93,6 +93,7 @@ legend { font-size: 1.2rem; font-weight: 700; padding: 0 .25rem; }
   font-weight: 600;
 }
 #notes p { padding: .75rem; border-left: 4px solid var(--warn); border-radius: .25rem; background: var(--warn-box); }
+#ask { margin-top: .5rem; }
 
 /* Results: a table, or a card for each row on a phone */
 table { width: 100%; border-collapse: collapse; table-layout: fixed; background: var(--box); }

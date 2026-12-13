@@ -8,7 +8,7 @@ Not a medical device. Not from your lab. Check every value against your original
 
 Everything happens in your browser. The page's Content-Security-Policy is `default-src 'self'`, so it can't send data to another site. Nothing is stored: no cookies, no analytics, no local storage. Reloading the page drops everything.
 
-Where the page can't read a result, it offers to ask your own AI. Only if you choose that does anything of your report leave the device, and you do the copying yourself: the page shows a text that you copy into your AI, and you paste its answer back. For results the page couldn't read or recognize, the text holds only those lines. For a report it couldn't read a single value of, the text holds the whole report, with your name and date of birth, which you can delete before you copy; for a scanned PDF, you attach the PDF itself. The company behind your AI sees whatever you copy or attach. The page itself still sends nothing.
+Where the page can't read a result, it offers to ask your own AI. Only if you choose that does anything of your report leave the device, and you do the copying yourself: the page shows a text that you copy into your AI, and you paste its answer back. For results the page couldn't read or recognize, the text holds only those lines. When the page couldn't read a single value, the text holds the whole report, with your name and date of birth, which you can delete before you copy; for a scanned PDF, you attach the PDF itself. The company behind your AI sees whatever you copy or attach. The page itself still sends nothing.
 
 ## Cards show as unverified
 
