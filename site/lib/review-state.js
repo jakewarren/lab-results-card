@@ -99,7 +99,8 @@ export const excludeUnread = (rows) => rows.map((r) => (isUnread(r) ? excludeRow
 /** @param {Row[]} rows @param {Fields & {entry:DictEntry|null, value:string, unit:string, range:string}} f @returns {Row[]} @throws {Error} */
 export function addRow(rows, f) {
   const blank = {
-    id: `added-${rows.length + 1}`, name: f.entry?.name ?? '', entry: f.entry, value: null, unit: '', range: null,
+    // A whole report's answer takes rows out, so the count alone can repeat an id.
+    id: `added-${Math.max(rows.length, ...rows.map((r) => Number(r.id.match(/^added-(\d+)$/)?.[1] ?? 0))) + 1}`, name: f.entry?.name ?? '', entry: f.entry, value: null, unit: '', range: null,
     flag: null, collected: null, copy: 0, rawText: '', issues: [], origin: 'added', confirmed: false, excluded: false,
   };
   const row = apply(blank, f);

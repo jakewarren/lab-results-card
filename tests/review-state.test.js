@@ -195,6 +195,15 @@ test('a test that is not in the list', () => {
   assert.throws(() => editRow(row({ entry: null }), { entry: null, name: ' ' }), { message: 'No test' });
 });
 
+test('addRow: an added result never takes another row\'s id, also after rows were taken out', () => {
+  const unread = (id) => row({ id, value: null, issues: ['not-read'] });
+  const [, , added] = addRow([unread('0:0'), unread('0:1')], { entry: glucose, value: '95', unit: 'mg/dL', range: '' });
+  // A whole report's answer replaces both unread rows with one of its own.
+  const rows = [added, row({ id: 'ai:0', origin: 'ai' })];
+  const ids = addRow(rows, { entry: glucose, value: '96', unit: 'mg/dL', range: '' }).map((r) => r.id);
+  assert.equal(new Set(ids).size, ids.length, ids.join(' '));
+});
+
 test('addRow', () => {
   const rows = [row()];
   const out = addRow(rows, { entry: glucose, value: '95', unit: 'MG/DL', range: '65-99' });
