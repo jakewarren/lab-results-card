@@ -954,7 +954,7 @@ test('the rest of a name below its value', () => {
     // A rest that the page doesn't know may still make it another test.
     assert.deepEqual(checkReal(...header, [[43, 'CALCIUM'], [200, '4.9'], [330, '4.8-5.6 mg/dL']], [[43, 'IONIZED, WB']], SODIUM), [['calcium', '4.9', true], ['sodium', '80', false]]);
     // So may a word that the dictionary has no test for.
-    for (const rest of ['CORRECTED', '(CORRECTED)', 'ADJUSTED, WB']) {
+    for (const rest of ['CORRECTED', '(CORRECTED)', 'ADJUSTED, WB', 'CORRECTED FOR ALBUMIN']) {
       assert.deepEqual(checkReal(...header, [[43, 'CALCIUM'], [200, '9.9'], [330, '8.6-10.3 mg/dL']], [[43, rest]], SODIUM), [['calcium', '9.9', true], ['sodium', '80', false]], rest);
     }
     assert.deepEqual(checkReal(...header, [[43, 'GAMMA']], [[43, 'GLOBULIN'], [200, '2.9'], [330, '0.8-1.7 g/dL']]), [['gamma-globulin', '2.9', false]]);
