@@ -27,8 +27,9 @@ export const isMissing = (row) => ['unrecognized', 'skipped'].includes(statusOf(
 export const isUnread = (row) => isMissing(row) && needsAttention(row);
 
 /** @param {Row} row @returns {boolean} whether the member sees what the PDF prints there: beside a result that the card can't use as it is,
- *  that the AI read, or that is printed on more than one line */
-export const showsPdf = (row) => (isMissing(row) || row.issues.includes('check-ai') || row.rawText.includes('\n')) && statusOf(row) !== 'excluded' && Boolean(row.rawText);
+ *  that the AI read, or that needs a check and is printed on more than one line */
+export const showsPdf = (row) => (isMissing(row) || row.issues.includes('check-ai') || (needsAttention(row) && row.rawText.includes('\n')))
+  && statusOf(row) !== 'excluded' && Boolean(row.rawText);
 
 /** @param {string} low @param {string} high @returns {string} text for parseRangeCell */
 export function rangeText(low, high) {

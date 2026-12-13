@@ -48,6 +48,8 @@ test('showsPdf: beside a result that wasn\'t read, and one that the AI read', ()
   assert.deepEqual(rows.map(showsPdf), [true, true, false, false, false]);
   // Lines that may be read more than one way.
   assert.equal(showsPdf(row({ issues: ['unclear-layout'], rawText: 'CALCIUM  9.9  8.6-10.3 mg/dL\nCORRECTED' })), true);
+  // A Ready row whose name wraps shows nothing more.
+  assert.equal(showsPdf(row({ rawText: 'CHOLESTEROL,  180  <200 mg/dL\nTOTAL' })), false);
 });
 
 test('edit clears issues and marks edited', () => {
