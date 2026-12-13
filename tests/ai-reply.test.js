@@ -53,6 +53,9 @@ test('parseReply finds the list in whatever is pasted', () => {
   // An answer that keeps the example's test, but not its result, is the AI's own.
   const kept = { ...answer, test: 'name from the list of tests', value: '7.2' };
   assert.deepEqual(parseReply(JSON.stringify([kept])), [kept]);
+  // A chat may change the example's dash.
+  const example = { ...answer, row: '0:1', test: 'name from the list of tests', value: '6.1', unit: '%', range: '5.0–9.0' };
+  assert.deepEqual(parseReply(JSON.stringify([example, answer])), [answer]);
 });
 
 test('parseReply allows for what phones and chats add', () => {

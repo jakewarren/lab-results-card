@@ -46,6 +46,8 @@ test('showsPdf: beside a result that wasn\'t read, and one that the AI read', ()
     row({ origin: 'ai', issues: ['check-ai'] }), row({ rawText: 'GLUCOSE  131' }), row({ value: null, issues: ['not-read'], rawText: 'GLUCOSE', excluded: true }),
   ];
   assert.deepEqual(rows.map(showsPdf), [true, true, false, false, false]);
+  // Lines that may be read more than one way.
+  assert.equal(showsPdf(row({ issues: ['unclear-layout'], rawText: 'CALCIUM  9.9  8.6-10.3 mg/dL\nCORRECTED' })), true);
 });
 
 test('edit clears issues and marks edited', () => {

@@ -42,7 +42,7 @@ export function parseReply(text) {
   const found = readLists(plain) ?? readLists(plain.replace(/[“”]/g, '"'));
   if (!found) throw new Error('Cut off');
   const answers = found.map((o) => Object.fromEntries(FIELDS.map((field) => [field, String(o?.[field] ?? '').trim()])))
-    .filter((a) => Object.entries(EXAMPLE).some(([field, text]) => a[field] !== text) && Object.values(a).some(Boolean))
+    .filter((a) => !(a.test === EXAMPLE.test && a.value === EXAMPLE.value) && Object.values(a).some(Boolean))
     // The text to copy shows the labels in brackets.
     .map((a) => ({ ...a, row: a.row.replace(/^\[(.*)\]$/, '$1') }));
   if (!answers.length) throw new Error('Not a list');

@@ -508,11 +508,12 @@ export function findResults(lines, dict, { copy = 0, collected: reportDate = lin
     const isUrineBelow = !UNFINISHED.test(first)
       && lines.slice(i + 1, i + used + 1).some((l) => /\burine\b/i.test(l.text) && !parseCollected(l.text) && !read(l).value);
     // "IONIZED, WB" below "CALCIUM" may be the rest of its name, even if the whole of it is unknown: "CALCIUM, IONIZED" is another test.
-    // A title isn't, and an eGFR's own rules say what is from what.
+    // So may a word such as "CORRECTED", whose test the dictionary may not have. A title isn't, and an eGFR's own rules say what is from what.
     const lineBelow = lines[i + used];
     const isBelow = lineBelow?.page === lines[i].page && Math.abs(nameStart(lineBelow.cells[0]) - x) <= WRAP_INDENT && !hasValue(lineBelow);
     const rest = isBelow && !/^egfr/.test(entry?.id) && !isOwnTest(i + used) ? splitLine(lineBelow, cols).name.split(/\s+/) : [];
-    const isNameBelow = rest.some((_, n) => ![null, entry].includes(dict.match(`${name} ${rest.slice(0, n + 1).join(' ')}`, heading?.text)));
+    const isNameBelow = rest.some((_, n) => ![null, entry].includes(dict.match(`${name} ${rest.slice(0, n + 1).join(' ')}`, heading?.text)))
+      || (Boolean(entry) && rest.length > 0 && rest.length <= 2 && rest.every((w) => /^\(?(corrected|adjusted|ionized|free|bioavailable|direct|indirect|wb|rbc)\)?[,.]?$/i.test(w)));
     const isPlainEgfr = /^egfr/.test(entry?.id) && !/creatinine|cystatin/i.test(name);
     if (isPlainEgfr) entry = dict.match(name, signs.at(-1));
     // "CYSTATIN C" below an "eGFR", without a comma or brackets, may be the rest of its name or a title.
