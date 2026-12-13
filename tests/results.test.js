@@ -951,8 +951,13 @@ test('the rest of a name below its value', () => {
     assert.deepEqual(checkReal(...header, [[43, 'CREATININE, RANDOM'], ...creatinine.slice(1)], [[43, 'URINE']]), [['urine-creatinine', '110', false]]);
     assert.deepEqual(checkReal(...header, [[43, 'CREATININE,'], ...creatinine.slice(1)], [[43, 'RANDOM URINE']]), [['urine-creatinine', '110', false]]);
     assert.deepEqual(checkReal(...header, [[43, 'CALCIUM'], [200, '7.1'], [330, '4.8-5.6 mg/dL']], [[43, 'IONIZED']]), [['calcium-ionized', '7.1', false]]);
+    // A rest that the page doesn't know may still make it another test.
+    assert.deepEqual(checkReal(...header, [[43, 'CALCIUM'], [200, '4.9'], [330, '4.8-5.6 mg/dL']], [[43, 'IONIZED, WB']], SODIUM), [['calcium', '4.9', true], ['sodium', '80', false]]);
     assert.deepEqual(checkReal(...header, [[43, 'GAMMA']], [[43, 'GLOBULIN'], [200, '2.9'], [330, '0.8-1.7 g/dL']]), [['gamma-globulin', '2.9', false]]);
   }
+  // The member sees that line with the row.
+  const [calcium] = findResults([[[43, 'CALCIUM'], [200, '4.9'], [330, '4.8-5.6 mg/dL']], [[43, 'IONIZED, WB']]].map((cells, i) => L(100 + 12 * i, cells)), realDict);
+  assert.equal(calcium.rawText, 'CALCIUM  4.9  4.8-5.6 mg/dL\nIONIZED, WB');
   // At any x, as long as it has no result of its own and no date.
   assert.deepEqual(checkReal(HEADER, creatinine, [[280, 'URINE CHEMISTRY']]), [['creatinine', '110', true]]);
   assert.deepEqual(checkReal(HEADER, creatinine, [[43, 'ALBUMIN, URINE'], [200, '7'], [330, '1-9 mg/dL']]), [['creatinine', '110', false], ['urine-albumin', '7', false]]);

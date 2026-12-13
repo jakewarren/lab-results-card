@@ -210,7 +210,7 @@ test('calculated osmolality isn\'t the measured test', () => {
 });
 
 test('a result that the report has somewhere below isn\'t read', () => {
-  const words = ['SEE BELOW', 'SEE NOTE BELOW', 'SEE COMMENT BELOW'];
+  const words = ['SEE BELOW', 'SEE NOTE BELOW', 'SEE COMMENT BELOW', 'SEE REPORT'];
   for (const line of words.flatMap((text) => [`HEPATITIS C ANTIBODY  ${text}  NON-REACTIVE`, `GLUCOSE  ${text}  65-99 mg/dL`])) {
     assert.deepEqual(read(line).rows.map((r) => [r.value, statusOf(r), ...r.issues]), [[null, 'attention', 'not-read']], line);
   }

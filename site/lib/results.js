@@ -75,7 +75,7 @@ const AMOUNT = new RegExp('^(none|nil|zero|few|some|several|many|mod(erate)?|occ
 const URINE_BLOOD = /^ha?emolyzed\W+(trace|small|moderate|large|\d\+)\W*$/i;
 // What labs print instead of a result: something about the specimen, or that the result is somewhere else.
 const REMARK = new RegExp('^((\\w+ly|gross) )?(ha?emoly(zed|sis)|lipemi[ac]|icter(ic|us)|clotted|contaminated|leak(ed|ing)|spilled|thawed|stored|lost|expired'
-  + '|(mis|un)label+ed|unsuitable|unacceptable|rejected|invalid|error|comment|see (\\w+ )*below)\\b|\\b(specimen|sample|tube|insufficient|stability|too old)\\b', 'i');
+  + '|(mis|un)label+ed|unsuitable|unacceptable|rejected|invalid|error|comment|see (\\w+ )*(below|report))\\b|\\b(specimen|sample|tube|insufficient|stability|too old)\\b', 'i');
 /** @param {string} text of a value @param {DictEntry} entry @returns {boolean} whether it is printed instead of a result of this test */
 export const isRemark = (text, entry) => REMARK.test(text) && !(entry.id === 'urine-blood' && URINE_BLOOD.test(text));
 // What tables that explain several results call their lines: "Past infection  Negative  Positive". A test's name goes on: "IMMUNE STATUS".
@@ -507,6 +507,12 @@ export function findResults(lines, dict, { copy = 0, collected: reportDate = lin
     const first = splitLine(lines[i], cols).name;
     const isUrineBelow = !UNFINISHED.test(first)
       && lines.slice(i + 1, i + used + 1).some((l) => /\burine\b/i.test(l.text) && !parseCollected(l.text) && !read(l).value);
+    // "IONIZED, WB" below "CALCIUM" may be the rest of its name, even if the whole of it is unknown: "CALCIUM, IONIZED" is another test.
+    // A title isn't, and an eGFR's own rules say what is from what.
+    const lineBelow = lines[i + used];
+    const isBelow = lineBelow?.page === lines[i].page && Math.abs(nameStart(lineBelow.cells[0]) - x) <= WRAP_INDENT && !hasValue(lineBelow);
+    const rest = isBelow && !/^egfr/.test(entry?.id) && !isOwnTest(i + used) ? splitLine(lineBelow, cols).name.split(/\s+/) : [];
+    const isNameBelow = rest.some((_, n) => ![null, entry].includes(dict.match(`${name} ${rest.slice(0, n + 1).join(' ')}`, heading?.text)));
     const isPlainEgfr = /^egfr/.test(entry?.id) && !/creatinine|cystatin/i.test(name);
     if (isPlainEgfr) entry = dict.match(name, signs.at(-1));
     // "CYSTATIN C" below an "eGFR", without a comma or brackets, may be the rest of its name or a title.
@@ -527,7 +533,7 @@ export function findResults(lines, dict, { copy = 0, collected: reportDate = lin
       && (hasNumbers(range.range) || (/[:/]|^[acgt]{2}$/i.test(value.text) && !isTiterBound(range.range?.text)));
     // "O" without "POSITIVE" is half of the result.
     const isHalf = entry?.id === 'abo-rh' && !/pos|neg|[+-]/i.test(value?.text);
-    const needsCheck = value && (isUnclear || hasSign || cols.isUnclear || isGoal || isMaybeType || isBand || isHalf || isEgfrUnclear || isLookAlike);
+    const needsCheck = value && (isUnclear || hasSign || cols.isUnclear || isGoal || isMaybeType || isBand || isHalf || isEgfrUnclear || isLookAlike || isNameBelow);
     const isText = entry && value?.kind === 'text' && !BLOOD_TYPES.has(entry.id);
     // "HEMOLYZED" is no result of a test that gives numbers, but "NEGATIVE" is, and so is "MANY /HPF" in urine.
     const words = isText && value.text.match(/^([a-z][a-z\s-]*?)(\s+\/\S+)?$/i)?.[1];
@@ -549,7 +555,7 @@ export function findResults(lines, dict, { copy = 0, collected: reportDate = lin
     const isDateUnclear = value && (isBack || (own ? !isSameDate(own, lastDate) : !isReportDate(lastDate) || hasCollected(heading?.text ?? '')));
     addRow({
       name, entry, value, unit, range: range.range, flag, collected: currentDate(),
-      rawText: lines.slice(i, i + used).map((l) => l.text).join('\n'),
+      rawText: lines.slice(i, i + used + (isNameBelow ? 1 : 0)).map((l) => l.text).join('\n'),
       issues: isUnread ? ['not-read'] : needsCheck || isDateUnclear ? ['unclear-layout'] : [],
     });
     if (!hasText && isUnread) blank.add(rows.at(-1));
