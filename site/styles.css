@@ -65,16 +65,17 @@ footer { margin-top: 3rem; border-top: 1px solid var(--line); color: var(--muted
 /* Fields and buttons */
 .field { margin: 1rem 0; }
 label { display: block; font-weight: 600; margin-bottom: .25rem; }
-input, button { font: inherit; color: inherit; min-height: 2.75rem; border-radius: .5rem; border: 1px solid var(--border); }
-input { width: 100%; min-width: 0; padding: .5rem .75rem; background: var(--box); }
-input[aria-invalid=true], input:invalid { border: 2px solid var(--error); }
+input, textarea, button { font: inherit; color: inherit; min-height: 2.75rem; border-radius: .5rem; border: 1px solid var(--border); }
+input, textarea { width: 100%; min-width: 0; padding: .5rem .75rem; background: var(--box); }
+textarea { display: block; resize: vertical; }
+:is(input, textarea)[aria-invalid=true], input:invalid { border: 2px solid var(--error); }
 input[type=file] { padding: .4rem; }
 button, ::file-selector-button { padding: .5rem .9rem; background: var(--box); color: var(--accent); font-weight: 600; cursor: pointer; }
 ::file-selector-button { font: inherit; min-height: 2.75rem; margin-right: .75rem; border: 1px solid var(--border); border-radius: .5rem; }
 .primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 :disabled { background: var(--page); border-color: var(--line); color: var(--muted); cursor: default; }
 .error { color: var(--error); font-weight: 600; }
-.error:empty, #range-note:empty, #found:empty, #units:empty { display: none; }
+.error:empty, #range-note:empty, #found:empty, #units:empty, #copied:empty { display: none; }
 
 fieldset { min-width: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(15rem, 100%), 1fr)); gap: 0 1rem; margin: 1.5rem 0; padding: 0 1rem; border: 1px solid var(--line); border-radius: .75rem; background: var(--box); }
 legend { font-size: 1.2rem; font-weight: 700; padding: 0 .25rem; }
@@ -151,7 +152,7 @@ summary { min-height: 2.75rem; padding: .6rem 0; border-top: 1px solid var(--lin
 #units { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .5rem; }
 .pair { display: grid; grid-template-columns: 1fr 1fr; gap: .75rem; align-items: end; }
 .pair .field { margin-top: 0; }
-#save, #cancel { width: 100%; margin-top: .75rem; }
+#save, #cancel, #use, #ai-cancel { width: 100%; margin-top: .75rem; }
 
 @media (max-width: 599.98px) {
   dialog { width: 100%; max-width: none; height: 100dvh; max-height: none; margin: 0; border: 0; border-radius: 0; }

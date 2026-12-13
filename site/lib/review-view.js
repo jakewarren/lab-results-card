@@ -1,3 +1,4 @@
+import { askFor } from './ai-view.js';
 import { normalizeName } from './dictionary.js';
 import { unitText } from './values.js';
 import {
@@ -16,6 +17,7 @@ const ISSUES = {
   duplicate: 'This test appears twice',
   'unclear-layout': 'This could be read more than one way — check the test, the result and the date',
   'not-read': "We couldn't read this result",
+  'check-ai': 'Your AI read this — check the test, the result, the unit and the date against your report',
 };
 const ERRORS = {
   'Not a value': ['value-error', 'Enter only the result, like 95, <10 or NEGATIVE. The unit goes in its own field.'],
@@ -23,7 +25,7 @@ const ERRORS = {
   'No test': ['name-error', "Enter the test's name."],
 };
 const FLAGS = { H: 'High', L: 'Low', A: 'Abnormal' };
-const ORIGINS = { edited: 'edited by you', added: 'added by you' };
+const ORIGINS = { edited: 'edited by you', added: 'added by you', ai: 'read by your AI' };
 
 /** Text from the PDF only ever becomes text nodes and attribute values. */
 function el(tag, attributes, ...children) {
@@ -69,7 +71,7 @@ function rowElement(row, reportDate) {
 
   const lines = statusLines(row).map(([icon, text]) => el('p', {}, el('span', { 'aria-hidden': 'true' }, `${icon} `), text));
   const cell = el('td', { role: 'cell', class: 'status' }, el('div', { id: `status-${id}` }, ...lines));
-  if (isMissing(row) && status !== 'excluded') cell.append(el('p', { class: 'detail' }, 'Your PDF shows:'), el('p', { class: 'raw' }, row.rawText));
+  if (isMissing(row) && status !== 'excluded' && row.rawText) cell.append(el('p', { class: 'detail' }, 'Your PDF shows:'), el('p', { class: 'raw' }, row.rawText));
   const buttons = [];
   if (status === 'excluded') buttons.push(button('Include again', 'toggle'));
   else {
@@ -87,8 +89,10 @@ function rowElement(row, reportDate) {
  * @param {State} state
  * @param {ReturnType<typeof import('./dictionary.js').createDictionary>} dict
  * @param {(state:State)=>void} onChange called with the state as shown, at the start and after every change
+ * @param {(rows:Row[], done:(rows:Row[], changed:string[])=>void)=>void} ask opens the dialog about these rows; changed = ids of the rows the AI filled in or found
+ * @returns {()=>void} asks the member's AI, as the review's own button does
  */
-export function renderReview(container, state, dict, onChange) {
+export function renderReview(container, state, dict, onChange, ask) {
   const $ = (id) => container.querySelector(`#${id}`);
   const focusOn = (key) => container.querySelector(`[data-key="${key}"]`).focus();
   const printed = state.collected;
@@ -105,6 +109,10 @@ export function renderReview(container, state, dict, onChange) {
       $(id).querySelector('tbody').replaceChildren(...list.map((row) => rowElement(row, reportDate)));
     }
     container.querySelector('[data-key=unread]').hidden = excludeUnread(rows).every((r, i) => r.excluded === rows[i].excluded);
+    const { isWhole, rows: asked } = askFor(rows);
+    const ai = container.querySelector('[data-key=ai]');
+    ai.hidden = !asked.length;
+    ai.textContent = isWhole ? 'Ask your own AI to read this report' : `Ask your own AI about ${asked.length} ${asked.length === 1 ? 'result' : 'results'}`;
   }
 
   function drawCreate() {
@@ -113,16 +121,19 @@ export function renderReview(container, state, dict, onChange) {
     $('reason').textContent = reason ?? '';
   }
 
-  /** Focus stays on the control that was pressed. Once its row is settled, it moves to the next one that needs attention. */
-  function changeRows(rows, key) {
+  /** Focus stays on the control that was pressed. Once its row is settled, it moves to the next one that needs attention.
+   *  After the AI, it goes to the first row the AI changed that needs attention. @param {string[]} [changed] ids */
+  function changeRows(rows, key, changed = []) {
     const before = state.rows.filter(needsAttention);
     const left = rows.filter(needsAttention);
     const settled = before.findIndex(({ id }) => !left.some((r) => r.id === id));
+    const asked = left.find((r) => changed.includes(r.id));
     state = { ...state, rows };
     drawRows();
     drawCreate();
     onChange(state);
-    if (settled < 0) focusOn(key);
+    if (asked) focusOn(`edit ${asked.id}`);
+    else if (settled < 0 && !changed.length) focusOn(key);
     else if (left.length) focusOn(`edit ${(left[settled] ?? left[0]).id}`);
     else $('others-title').focus();
   }
@@ -234,6 +245,8 @@ export function renderReview(container, state, dict, onChange) {
     if (row?.entry || (row && row.origin !== 'parser')) choose(row.entry);
   }
 
+  const askAi = () => ask(state.rows, (rows, changed) => changeRows(rows, 'ai', changed));
+
   container.onclick = ({ target }) => {
     const key = target.closest('[data-key]')?.dataset.key;
     if (!key) return;
@@ -243,7 +256,11 @@ export function renderReview(container, state, dict, onChange) {
     if (control === 'confirm') replace(confirmRow);
     else if (control === 'toggle') replace(row.excluded ? includeRow : excludeRow);
     else if (control === 'unread') changeRows(excludeUnread(state.rows), key);
-    else openEditor(row, key);
+    else if (control === 'ai') {
+      // Safari doesn't focus a button that is clicked, and the dialog gives the focus back to it.
+      focusOn(key);
+      askAi();
+    } else openEditor(row, key);
   };
 
   const { patient, collected } = state;
@@ -257,4 +274,5 @@ export function renderReview(container, state, dict, onChange) {
   }
   drawRows();
   readFields();
+  return askAi;
 }

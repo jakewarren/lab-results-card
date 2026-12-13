@@ -4,11 +4,15 @@ import { readReport } from './lib/report.js';
 import { runChecks } from './lib/checks.js';
 import { canCreateCard, cardRows, needsAttention } from './lib/review-state.js';
 import { renderReview } from './lib/review-view.js';
+import { linesPrompt, reportPrompt } from './lib/ai-prompt.js';
+import { parseReply, fillRows, reportRows } from './lib/ai-reply.js';
+import { askFor, openAi } from './lib/ai-view.js';
 import { buildBundle } from './lib/fhir.js';
 import { signCard, cardFileText, SHC_MIME } from './lib/shc.js';
 
 const $ = (id) => document.getElementById(id);
 const say = (text) => { $('status').textContent = text; };
+const note = (text) => Object.assign(document.createElement('p'), { textContent: text });
 
 /** The review as it stands, only ever in memory. */
 let state;
@@ -58,7 +62,8 @@ async function load() {
   return { pdfjs, dict: createDictionary(data) };
 }
 
-/** @param {File} file @param {ReturnType<typeof load>} tools @returns {Promise<{message:string}|{review:object, notes:string[], dict:object}>} */
+/** @param {File} file @param {ReturnType<typeof load>} tools
+ *  @returns {Promise<{message:string, review?:object, notes?:string[], dict?:object, report?:object}>} with a review and a message, the page offers only the member's AI */
 async function readFile(file, tools) {
   const { pdfjs, dict } = await tools;
   let text;
@@ -70,14 +75,18 @@ async function readFile(file, tools) {
       : "This file couldn't be read as a PDF." };
   }
   const report = readReport(text.items, dict);
-  if (!report.hasText) return { message: "This PDF is a scanned image, so it can't be read here yet. Use the PDF you downloaded from your lab or Function." };
-  if (!report.rows.length) return { message: 'No lab results were found in this PDF.' };
+  const review = { rows: runChecks(report), patient: report.patient, collected: report.collected };
+  // A cover page with text, then scanned pages: the AI reads the PDF itself.
+  const isScan = text.emptyPages.length && !report.rows.some((r) => r.value);
+  const asked = isScan ? { ...report, hasText: false, pdfText: '' } : report;
+  if (!report.hasText) return { message: "This PDF is a scanned image, so this page can't read it. Use the PDF you downloaded from your lab or Function, or ask your own AI to read this one.", review, dict, report: asked };
+  if (!report.rows.length) return { message: 'No lab results were found in this PDF. If it is a lab report, your own AI may be able to read it.', review, dict, report: asked };
   const notes = [];
   const pages = text.emptyPages;
   if (pages.length === 1) notes.push(`Page ${pages[0]} has no text, so we couldn't read it. If it shows results, add them with “Add a missed result”.`);
   if (pages.length > 1) notes.push(`Pages ${new Intl.ListFormat('en').format(pages.map(String))} have no text, so we couldn't read them. If they show results, add them with “Add a missed result”.`);
   if (report.otherReports) notes.push('This PDF holds more than one report. Only one is shown here: check the name and date below. To use another one, save it as its own PDF.');
-  return { review: { rows: runChecks(report), patient: report.patient, collected: report.collected }, notes, dict };
+  return { review, notes, dict, report: asked };
 }
 
 function showCount({ rows }) {
@@ -85,25 +94,63 @@ function showCount({ rows }) {
   say(`${ready} ${ready === 1 ? 'result goes' : 'results go'} on the card. ${left || 'None'} ${left === 1 ? 'needs' : 'need'} attention.`);
 }
 
+/** Opens the dialog that asks the member's own AI about rows of the review.
+ *  @param {import('./lib/report.js').Report} report as the AI sees it @param {object} dict */
+const askAi = (report, dict) => (rows, done) => {
+  const { isWhole, rows: unread } = askFor(rows);
+  openAi($('ai'), {
+    prompt: isWhole ? reportPrompt(report.pdfText, dict) : linesPrompt(unread, dict),
+    kind: !isWhole ? 'lines' : report.hasText ? 'text' : 'scan',
+    use(reply) {
+      const answers = parseReply(reply);
+      if (!isWhole) {
+        const { rows: next, filled } = fillRows(report, rows, answers, dict);
+        if (!filled.length) throw new Error('None filled');
+        return () => done(next, filled);
+      }
+      const next = reportRows(report, rows, answers, dict);
+      const found = next.filter((r) => !rows.includes(r));
+      if (!found.some((r) => r.value)) throw new Error('Not a list');
+      return () => {
+        $('ask').hidden = true;
+        $('review').hidden = false;
+        $('notes').append(note(`Your AI found ${found.length} ${found.length === 1 ? 'result' : 'results'}. It can miss some, so compare that with your report.`));
+        done(next, found.map((r) => r.id));
+      };
+    },
+  });
+};
+
 async function chooseFile(file, tools) {
   const own = ++run;
   $('review').hidden = true;
+  $('ask').hidden = true;
   $('notes').replaceChildren();
   say('Reading your report…');
   // The parse blocks the page, so the message has to be painted first.
   await new Promise((done) => { setTimeout(done, 50); });
-  const { message, review, notes, dict } = await readFile(file, tools).catch((error) => {
+  const { message, review, notes = [], dict, report } = await readFile(file, tools).catch((error) => {
     console.error(error);
     return { message: "Something went wrong, and the report couldn't be read. Check your connection, reload this page and try again." };
   });
   if (own !== run) return;
-  if (message) return say(message);
-  $('notes').replaceChildren(...notes.map((text) => Object.assign(document.createElement('p'), { textContent: text })));
-  $('review').hidden = false;
-  renderReview($('review'), review, dict, (next) => {
+  if (!review) return say(message);
+  $('notes').replaceChildren(...notes.map(note));
+  const ask = renderReview($('review'), review, dict, (next) => {
     state = next;
     showCount(next);
-  });
+  }, askAi(report, dict));
+  // The review stays hidden until the member's AI has read the report.
+  $('review').hidden = Boolean(message);
+  if (message) {
+    say(message);
+    $('ask').hidden = false;
+    $('ask').onclick = () => {
+      // Safari doesn't focus a button that is clicked, and the dialog gives the focus back to it.
+      $('ask').focus();
+      ask();
+    };
+  }
   // A tap made while the report was read wasn't meant for what is there now.
   tappedAt = performance.now();
 }
