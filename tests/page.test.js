@@ -5,9 +5,9 @@ import { readFileSync } from 'node:fs';
 const read = (p) => readFileSync(new URL(`../site/${p}`, import.meta.url), 'utf8');
 const html = read('index.html');
 
-test('every id the scripts look up is on the page', () => {
+test("every id the scripts name in $('…') or read('…') is on the page", () => {
   for (const file of ['app.js', 'lib/review-view.js', 'lib/ai-view.js']) {
-    for (const [, id] of read(file).matchAll(/\$\('([\w-]+)'\)/g)) {
+    for (const [, id] of read(file).matchAll(/\b(?:\$|read)\('([\w-]+)'\)/g)) {
       assert.ok(html.includes(`id="${id}"`), `${file} looks up #${id}`);
     }
   }
