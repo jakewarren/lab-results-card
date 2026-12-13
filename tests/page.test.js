@@ -6,11 +6,15 @@ const read = (p) => readFileSync(new URL(`../site/${p}`, import.meta.url), 'utf8
 const html = read('index.html');
 
 test("every id the scripts name in $('…') or read('…') is on the page", () => {
+  const seen = new Set();
   for (const file of ['app.js', 'lib/review-view.js', 'lib/ai-view.js']) {
-    for (const [, id] of read(file).matchAll(/\b(?:\$|read)\('([\w-]+)'\)/g)) {
+    for (const [, id] of read(file).matchAll(/(?:\$|\bread)\('([\w-]+)'\)/g)) {
+      seen.add(id);
       assert.ok(html.includes(`id="${id}"`), `${file} looks up #${id}`);
     }
   }
+  // Guard: the pattern must still find both kinds of lookup.
+  assert.ok(seen.has('file') && seen.has('family'), 'the pattern finds $(…) and read(…) names');
 });
 
 test('the page has no inline styles', () => {
