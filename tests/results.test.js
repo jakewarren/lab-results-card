@@ -918,11 +918,19 @@ test('antibiotics tested on a germ are no blood levels, also when the germ has a
   // A culture that is a row itself.
   assert.deepEqual(found([[40, 'CULTURE, BLOOD'], [200, 'MIXED FLORA']], [[40, 'ESCHERICHIA COLI']], ...drugs(50)), [null, null, null]);
   // Any other title or test ends it, and so does a test left of the culture's lines.
-  for (const title of ['LITHIUM', 'THERAPEUTIC DRUG PANEL', 'DRUG LEVELS Collected: 02/03/2026']) {
+  for (const title of ['LITHIUM', 'THERAPEUTIC DRUG PANEL', 'DRUG LEVELS Collected: 02/03/2026', 'THERAPEUTIC DRUG MONITORING', 'DRUG LEVELS', 'TOXICOLOGY']) {
     assert.deepEqual(found(...culture, [[40, 'STAPHYLOCOCCUS AUREUS']], ...drugs(50), [[40, title]], [[50, 'LITHIUM'], ...LITHIUM.slice(1)]), [null, null, 'lithium'], title);
   }
   assert.deepEqual(found(...culture, [[40, 'TSH'], [200, '2.1'], [330, '0.40-4.50 mIU/L']], [[40, 'DRUG LEVELS']], ...drugs(50)), ['tsh', 'gentamicin', 'vancomycin']);
   assert.deepEqual(found(...culture, [[70, 'SPECIAL STAIN']], LITHIUM), ['lithium']);
+  for (const title of ['THERAPEUTIC DRUG MONITORING', 'DRUG LEVELS', 'TOXICOLOGY']) {
+    for (const x of [40, 50]) assert.deepEqual(found(...culture, [[40, 'STAPHYLOCOCCUS AUREUS']], ...drugs(50), [[40, title]], ...drugs(x)), [null, null, 'gentamicin', 'vancomycin'], title);
+  }
+  // A germ's line may name drugs too.
+  for (const germ of ['MULTI-DRUG RESISTANT ESCHERICHIA COLI', 'LOW LEVEL GROWTH OF YEAST']) assert.deepEqual(found(...culture, [[40, germ]], ...drugs(50)), [null, null], germ);
+  // A level at the antibiotics' own x has no title to end the culture, but no germ is tested for it.
+  const TROUGH = [[40, 'VANCOMYCIN, TROUGH'], [200, '12.0'], [330, '10.0-20.0 mcg/mL']];
+  assert.deepEqual(found(...culture, [[40, 'STAPHYLOCOCCUS AUREUS']], ...drugs(40), LITHIUM, TROUGH), [null, null, 'lithium', 'vancomycin-trough']);
 });
 
 test("a culture's specimen ends with its block", () => {

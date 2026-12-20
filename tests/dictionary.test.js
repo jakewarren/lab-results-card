@@ -138,7 +138,19 @@ test('a title may name its specimen first', () => matches([
     .map((title) => ['GLUCOSE', title, null]),
   ['CORTISOL, SALIVA', 'SALIVA HORMONE PANEL', 'cortisol-saliva'],
   ['GLUCOSE', 'HAIR LOSS PANEL', 'glucose'],
-  ['GLUCOSE', 'Fluid Street Clinic', 'glucose'],
+  // A place is no specimen.
+  ...['Fluid Street Clinic', 'Saliva Street Clinic', 'Source: Stool Clinic', 'Source: Saliva Center'].map((place) => ['GLUCOSE', place, 'glucose']),
+]));
+
+test('only antibiotics are tested on a germ, and a name may say that it is a level in blood', () => matches([
+  ...['CULTURE, BLOOD', 'SUSCEPTIBILITY', 'MIC', 'ISOLATE 1'].flatMap((title) => [
+    ...['VANCOMYCIN', 'GENTAMICIN', 'TOBRAMYCIN', 'AMIKACIN'].map((name) => [name, title, null]),
+    ['LITHIUM', title, 'lithium'],
+    ['VANCOMYCIN, TROUGH', title, 'vancomycin-trough'],
+  ]),
+  ['LITHIUM', 'CULTURE, URINE', null],
+  ['LITHIUM', 'CULTURE, STOOL', null],
+  ['LITHIUM', 'DRUG MONITORING, PANEL 5', null],
 ]));
 
 test('what follows the label of a specimen is one, not a note', () => matches([

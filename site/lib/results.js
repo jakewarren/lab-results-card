@@ -67,6 +67,8 @@ const SENTENCE = /\b(is|are|was|were|be|been|may|can|should|will|has|have|not|wh
 // What Quest prints only under a culture's title. "SPECIMEN SOURCE: URINE" may also stand above tests at the title's own x.
 const CULTURE_LINE = /^(micro number|test status|specimen quality): *\S/i;
 const CULTURE = /\b(culture|susceptibilit(?:y|ies)|isolate)\b/i;
+// Titles of levels in blood. "MULTI-DRUG RESISTANT E. COLI" is a germ.
+const DRUG_TITLE = /\b(therapeutic|toxicology|drug levels?)\b/i;
 const RESULT = '(?:(?:not |none |non[- ]?|(?:weak|low|high|strong|repeated|presumptive)(?:ly)? )?(?:detected|reactive|seen|immune|present|pos(?:itive)?)'
   + '|undetect(?:ed|able)|below detection limit|no antibod(?:y|ies) detected|(?:not|none) observed|within normal limits|no growth|neg(?:ative)?|(?:ab)?normal|absent|trace|equivocal|indeterminate|inconclusive|borderline)';
 const RESULT_WORDS = new RegExp(`\\b${RESULT}\\b`, 'gi');
@@ -613,7 +615,7 @@ export function findResults(lines, dict, { copy = 0, collected: reportDate = lin
       }
       // Lines right below each other are one heading: a title and its dates.
       readSigns(text, PANEL.test(text) || heading?.end !== i - 1);
-      const isGerm = inCulture && !collected && !PANEL.test(text) && !dict.match(text);
+      const isGerm = inCulture && !collected && !PANEL.test(text) && !DRUG_TITLE.test(text) && !dict.match(text);
       inCulture = isGerm || CULTURE.test(text);
       heading = { x, text: isGerm ? `${text}\nCULTURE` : text, collected, end: i, titleX: x, isGerm };
     }

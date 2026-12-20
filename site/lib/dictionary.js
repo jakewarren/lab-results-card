@@ -29,15 +29,20 @@ const KEPT = String.raw`\b(panel|source|(specimen|sample)( type)?)`;
 const NOTE = new RegExp(`(?<!${KEPT}):.*?(?=${KEPT}:|$)`, 'gim');
 /** A heading without what follows any other label: that is a note, a name or a date. The line break keeps the labels apart. */
 const withoutNotes = (heading) => heading.replace(NOTE, '\n');
+/** "Saliva Street Clinic" names no specimen. */
+const PLACE = /\b(CLINIC|HOSPITAL|CENTER|STREET|AVENUE|ROAD)\b/;
 /** The parts of a heading that may name a specimen. A title has it between commas, in three words at most: "THYROGLOBULIN, FINE NEEDLE ASPIRATE".
  *  What is done with it may follow: "BODY FLUID CELL COUNT", "HAIR METALS". But a "HAIR LOSS PANEL" is from blood.
  *  In a note or a clinic's name it is among other words: "no hair or nail products". Only CSF can't be, so it counts anywhere. */
 const specimenParts = (heading) => [
-  ...withoutNotes(heading).split(/[,:\n]| {2,}|\bw\/|\b(?:with|and reflex|reflex|collected|culture|chemistry|screen|panel|profile|tests?|drugs?|analysis|metals|minerals?|cell count)\b/i).map(normalizeName).filter((part) => part.split(' ').length <= 3),
+  ...withoutNotes(heading).split(/[,:\n]| {2,}|\bw\/|\b(?:with|and reflex|reflex|collected|culture|chemistry|screen|panel|profile|tests?|drugs?|analysis|metals|minerals?|cell count)\b/i).map(normalizeName).filter((part) => part.split(' ').length <= 3 && !PLACE.test(part)),
   ...normalizeName(heading).match(SPECIMENS[0]) ?? [],
 ];
-/** Antibiotics tested on a germ, and drug panels: from urine or oral fluid, often without saying so. Therapeutic monitoring is about levels in blood. */
-const NOT_DRUG_LEVELS = /\b(CULTURE|SUSCEPTIBILITY|SUSCEPTIBILITIES|MIC|ISOLATE|CONFIRMATION|DRUG SCREEN|(?<!THERAPEUTIC )DRUG MONITORING)\b/;
+/** Drug panels: from urine or oral fluid, often without saying so. Therapeutic monitoring is about levels in blood. */
+const NOT_DRUG_LEVELS = /\b(CONFIRMATION|DRUG SCREEN|(?<!THERAPEUTIC )DRUG MONITORING)\b/;
+/** Titles above antibiotics tested on a germ, and the ones that the dictionary has as levels in blood. */
+const ON_GERM = /\b(CULTURE|SUSCEPTIBILITY|SUSCEPTIBILITIES|MIC|ISOLATE)\b/;
+const ANTIBIOTIC = /^(AMIKACIN|GENTAMICIN|TOBRAMYCIN|VANCOMYCIN)\b/;
 /** Titles of a level that isn't the drug's usual one, and the names that say which one they are: under "PHENYTOIN, FREE" a bare "PHENYTOIN" doesn't. */
 const OTHER_LEVEL = /\b(FREE|PEAK|TROUGH|RBCS?)\b/;
 const OWN_LEVEL = /\b(FREE|PEAK|TROUGH|RBCS?|TOTAL|RANDOM|SERUM)\b/;
@@ -64,7 +69,8 @@ export function createDictionary(data) {
     const parts = specimenParts(context);
     const others = SPECIMENS.filter((s) => parts.some((part) => s.test(part)));
     const title = ` ${redCells(withoutNotes(context))} `;
-    const isOtherLevel = (e) => NOT_DRUG_LEVELS.test(title) || (OTHER_LEVEL.test(title) && !OWN_LEVEL.test(bare) && keys(e).some((k) => title.includes(` ${k} `)));
+    const isOtherLevel = (e) => NOT_DRUG_LEVELS.test(title) || (ON_GERM.test(title) && ANTIBIOTIC.test(bare) && !OWN_LEVEL.test(bare))
+      || (OTHER_LEVEL.test(title) && !OWN_LEVEL.test(bare) && keys(e).some((k) => title.includes(` ${k} `)));
     const fits = cands.filter((e) => (!inContext('URIN') || /urine/i.test(e.name))
       && others.every((s) => keys(e).some((k) => s.test(k)))
       && !(e.category === 'Medications' && isOtherLevel(e)));
