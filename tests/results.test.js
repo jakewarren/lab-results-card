@@ -1907,3 +1907,11 @@ test('a urine panel where each test has its own title', () => {
   const blood = [[[40, 'METABOLIC PANEL']], [[40, 'SODIUM']], [[50, 'SODIUM'], ...beside('137.82', '135-146 mmol/L')]];
   for (const rows of outcomes([[40, 'URINE ELECTROLYTES']], [[40, 'CHLORIDE']], [[50, 'CHLORIDE'], ...beside('52', '15-115 mmol/L')], ...blood)) assert.deepEqual(rows.at(-1), ['sodium', '137.82']);
 });
+
+test('a header without a range column counts only if no full header came before it', () => {
+  const short2 = [[40, 'Analyte'], [200, 'Value']];
+  assert.deepEqual(short(find(short2, [[40, 'ZORBLAX'], [200, 'POSITIVE'], [330, 'Reference Range: NEGATIVE']])), [[null, 'POSITIVE']]);
+  // In a comment it is the top of a small table.
+  const rows = find(HEADER, [[40, 'GLUCOSE'], [200, '88'], [330, '65-99 mg/dL']], short2, [[40, 'TSH'], [200, '2.1'], [330, '0.40-4.50 mIU/L']]);
+  assert.deepEqual(rows.map((r) => [r.entry.id, r.value.text, r.range.text, r.issues.length]), [['glucose', '88', '65-99', 0], ['tsh', '2.1', '0.40-4.50', 0]]);
+});

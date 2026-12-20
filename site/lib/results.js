@@ -21,8 +21,8 @@ import {
  *  origin ai = a result with a test that the member's AI filled in or found. */
 
 /** @typedef {{kind?:string, from:number, to:number}} Span one column, from its label to the next */
-/** @typedef {{test?:number, value?:number, outOfRange?:number, range?:number, units?:Span, others?:Span[], isUnclear?:boolean, hasUnknown?:boolean}} Columns
- *  x of each column label; others = columns with nothing about this result; isUnclear = not exactly one value column;
+/** @typedef {{test?:number, value?:number, valueEnd?:number, outOfRange?:number, range?:number, units?:Span, others?:Span[], isUnclear?:boolean, hasUnknown?:boolean}} Columns
+ *  x of each column label; valueEnd = where right-aligned values end, if there is no range column; others = columns with nothing about this result; isUnclear = not exactly one value column;
  *  hasUnknown = another label ('Goal') between the value and the range.
  *  A missing one is undefined, so every comparison with it is false. */
 /** @typedef {{x:number, text:string, collected:string|null, end:number, titleX?:number, rowX?:number}} Heading
@@ -46,7 +46,7 @@ const MONTH = '(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\\.?';
 const DATE = new RegExp(`\\d{1,2}/\\d{1,2}/\\d{2,4}|\\b\\d{4}-\\d{2}-\\d{2}\\b|\\b${MONTH} \\d{1,2}, \\d{4}`, 'i');
 // A cell with only a date, in any common format.
 const BARE_DATE = new RegExp(`^(\\d{1,4}[-/. ](\\d{1,2}|${MONTH})[-/. ]\\d{2,4}|${MONTH}( \\d{1,2},?)? \\d{4})( \\d{1,2}:\\d{2}.*)?$`, 'i');
-const NAME_LABEL = /^(tests?|component|analyte)( name)?$/i;
+const NAME_LABEL = /^(tests?|component|analyte|biomarker)( name)?$/i;
 // "Reference range: <100" is a comment.
 const RANGE_LABEL = /^ref(erence|\.)? (range|interval)\D*$/i;
 const VALUE_LABEL = /^(((your|test|current|patient) )?(results?|values?)( (and|&) flag)?|in range)$/i;
@@ -99,6 +99,8 @@ export function readColumns(line) {
   const values = line.cells.filter((c) => VALUE_LABEL.test(c.text.trim()));
   const value = values[0]?.x;
   const range = labelX(line, RANGE_LABEL);
+  // MyQuest has no range column: each row says "Reference Range: 65-99 mg/dL".
+  if (range === undefined && test < value && line.cells.length === 2) return { test, value, valueEnd: values[0].x2, others: [], isUnclear: false, hasUnknown: false };
   if (range === undefined || (test ?? value) === undefined) return null;
   const spans = line.cells.map(({ x, text }, i) => {
     const to = (line.cells[i + 1]?.x ?? Infinity) - LABEL_SLACK;
@@ -135,7 +137,7 @@ const nameStart = ({ x, x2, text }) => x + (x2 - x) * (text.match(/^!\s*/)?.[0].
 
 /** A range cell and the cells it wraps into; a unit may break around its slash, and a number after its decimal point. */
 const readRange = (cells) => parseRangeCell(cells.map((c) => c.text.trim()).join(' ')
-  .replace(/^see note:\s*/i, '').replace(/([a-z]) \//gi, '$1/').replace(/\/ /g, '/').replace(/(\d\.) (?=\d)/g, '$1'));
+  .replace(/^(see note|reference range):\s*/i, '').replace(/([a-z]) \//gi, '$1/').replace(/\/ /g, '/').replace(/(\d\.) (?=\d)/g, '$1'));
 
 // "98765-4321" is a zip code.
 const hasNumbers = (range) => (range?.low ?? range?.high) !== undefined && !(range.low > range.high);
@@ -268,7 +270,7 @@ function readCells(cells, cols) {
   return {
     cell, value, flag, unit, rangeCell: cells[end], hasText: possible.length > 0, hasSign: before.some((c) => /^[<>≤≥]=?$/.test(c.text.trim())),
     isUnclear: Boolean(cell) && (possible.some(isOther) || isCode(cell) || (!possible.includes(cell) && (cols.range === undefined || hasNumbers(beside.range)))
-      || (cell.x < cols.value - VALUE_SLACK && isNamePart(cell, cols))),
+      || (cell.x < cols.value - VALUE_SLACK && !sameX(cell.x2, cols.valueEnd) && isNamePart(cell, cols))),
     // "<20 ng/mL  Deficiency" is a line of a comment table.
     isPlain: Boolean(value) && value.kind !== 'text'
       && (hasNumbers(beside.range) || (isKnownUnit(unit) && (value.kind === 'quantity' || !beside.range))),
@@ -607,6 +609,8 @@ export function findResults(lines, dict, { copy = 0, collected: reportDate = lin
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
     if (CLASS.test(line.text.trim()) && rows.at(-1)?.unit === 'kU/L') continue;
+    // MyQuest's key to its symbols.
+    if (/^priority out of range\b/i.test(line.text)) continue;
     const collected = parseCollected(line.text);
     if (collected) {
       isBack ||= line.page !== testPage && isReportDate(collected) && !isReportDate(lastDate);
@@ -614,6 +618,11 @@ export function findResults(lines, dict, { copy = 0, collected: reportDate = lin
       lastDate = collected;
     }
     const columns = isOtherTable(line) ? null : readColumns(line);
+    // Below a full header, one without a range column is the top of a table in a comment.
+    if (columns && columns.range === undefined && cols.range !== undefined) {
+      sinceResult.push(line);
+      continue;
+    }
     if (columns) {
       // Another table layout has its own name column.
       if (!sameX(columns.value, cols.value)) lastMatchX = undefined;

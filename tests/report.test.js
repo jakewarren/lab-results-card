@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { runChecks } from '../site/lib/checks.js';
 import { dropRepeated as drop, readHeader, readReport, splitCopies } from '../site/lib/report.js';
 import { L, loadDict } from './helpers.js';
 
@@ -676,4 +677,83 @@ test('readReport with no text', () => {
   assert.deepEqual(readReport([], dict), {
     patient: null, collected: null, rows: [], otherRows: [], copies: 0, primaryIsQuest: false, otherReports: 0, hasText: false, pdfText: '',
   });
+});
+
+const right = (end, text) => [end - 5 * text.length, text];
+const full = (rows) => rows.map((r) => [r.entry?.id ?? r.name, r.value?.text ?? null, r.unit, r.range?.text ?? null, r.flag, r.issues.join()]);
+
+test('the MyQuest layout: no label on the name, the range in its row, and a footer and a key that are no results', () => {
+  const table = (title, ...rows) => [
+    [[54, title]], [[57, 'Analyte'], right(356, 'Value')],
+    ...rows.map(([name, value, range]) => [[57, name], right(356, value), [368, `Reference Range: ${range}`]]),
+  ];
+  const top = [
+    [[54, 'DOE,JANE']],
+    [[54, 'DOB: 02/03/1985'], [140, 'Age: 41'], [190, 'Specimen: AB123456C'], [300, 'Collected: 01/20/2026 09:47'], [450, 'Client #: 12345678']],
+    [[54, 'Sex: F'], [140, 'Fasting: N'], [450, 'SMITH,ROBERT']],
+    [[54, 'FASTING:NO']],
+  ];
+  const footer = (n, of) => [[54, 'DOE,JANE (AB123456C)'], [298, `${n} / ${of}`], [522, '01/23/26']];
+  const key = [[[54, 'Key']], [[65, 'Priority Out of Range'], [190, 'Out of Range']]];
+  const first = table('HLA-B27 ANTIGEN', ['HLA-B27 ANTIGEN', 'POSITIVE A', 'NEGATIVE']);
+  const second = [
+    ...table('SED RATE BY MODIFIED WESTERGREN', ['SED RATE BY MODIFIED WESTERGREN', '31 H', '< OR = 20 mm/h']),
+    ...table('HEPATITIS PANEL', ['HEPATITIS C ANTIBODY', 'NON-REACTIVE', 'NON-REACTIVE'], ['ZORBLAX ANTIGEN', 'NOT DETECTED', 'NOT DETECTED']),
+  ];
+  const expected = [
+    ['hla-b27', 'POSITIVE', '', 'NEGATIVE', 'A', ''], ['sedimentation-rate', '31', 'mm/h', '< OR = 20', 'H', ''],
+    ['hepatitis-c-antibody', 'NON-REACTIVE', '', 'NON-REACTIVE', null, ''], ['ZORBLAX ANTIGEN', 'NOT DETECTED', '', 'NOT DETECTED', null, ''],
+  ];
+  for (const report of [
+    read(page(1, ...top, ...first, ...second, ...key, footer(1, 1))),
+    read([...page(1, ...top, ...first, footer(1, 2)), ...page(2, ...second, ...key, footer(2, 2))]),
+  ]) {
+    assert.deepEqual(report.patient, { family: 'DOE', given: ['JANE'], birthDate: '1985-02-03' });
+    assert.match(report.collected, /^2026-01-20T09:47:00/);
+    assert.equal(report.copies, 1);
+    assert.deepEqual(full(runChecks(report)), expected);
+  }
+});
+
+test('only a name stands for the patient above the birth date', () => {
+  const name = (above, x = 10) => readHeader(page(1, [[x, above]], [[10, 'DOB: 02/03/1985']])).patient.family;
+  assert.equal(name('Jane Doe'), 'Doe');
+  for (const other of ['LIPID PANEL', 'Final Report', 'Springfield, IL', '12 Main St', 'Jane', 'Ordered by: Robert Smith']) assert.equal(name(other), '', other);
+  assert.equal(name('ROBERT SMITH', 200), '', 'in another column');
+});
+
+test('the Instalab layout: a column for the date, the unit in the name, and goals that are no reference ranges', () => {
+  const cover = [
+    [[36, 'Instalab Results'], [460, 'Generated Jan 23, 2026']], [[36, 'Jane Doe']], [[36, 'DOB 02/03/1985 · Female · MRN …12ab3c']],
+    [[36, 'Report period Jan 20, 2026 · 1 timepoint']], [[45, 'CONTENTS']], [[36, 'Inflammation'], [289, '2'], [316, 'Urinalysis'], [570, '2']],
+  ];
+  const table = (title, dates, ...rows) => [
+    [[45, title]], [[45, `${rows.length} markers · ${dates.length} timepoint · Jan 20, 2026`]],
+    [[40, 'Biomarker'], right(378, 'Goal'), ...dates.map((d, i) => right(571 - 60 * i, d))],
+    ...rows.map(([test, goal, ...values]) => [[40, test], right(378, goal), ...values.map((v, i) => right(571 - 60 * i, v))]),
+  ];
+  const parse = (...tables) => read([
+    ...page(1, ...cover, [[36, 'Jane Doe · DOB 02/03/1985 · Confidential'], [520, 'Page 1 of 2']]),
+    ...page(2, [[36, 'Jane Doe · DOB 02/03/1985 · Female']], ...tables.flat(), [[36, 'Jane Doe · DOB 02/03/1985 · Confidential'], [520, 'Page 2 of 2']]),
+  ]);
+  const report = parse(
+    table('Inflammation', ['01/20/26'], ['HLA-B27 Antigen', 'Negative', 'Positive H'], ['ESR (mm/hr)', '<20', '31 H'], ['Zorblax (Total) (mg/dL)', '3 – 5', '4.1']),
+    table('Urinalysis', ['01/20/26'], ['Glucose', 'Negative', 'Negative']),
+  );
+  assert.deepEqual([report.patient, report.collected, report.copies], [{ family: 'Doe', given: ['Jane'], birthDate: '1985-02-03' }, '2026-01-20', 1]);
+  // "H" is above Instalab's goal, not above the lab's range.
+  assert.deepEqual(full(runChecks(report)), [
+    ['hla-b27', 'Positive', '', null, null, ''], ['sedimentation-rate', '31', 'mm/h', null, null, ''], ['Zorblax (Total)', '4.1', 'mg/dL', null, null, ''],
+    ['urine-glucose', 'Negative', '', null, null, ''],
+  ]);
+  assert.ok(report.rows[1].rawText.includes('<20'), 'the line is shown as printed');
+
+  // A panel from another day keeps its date.
+  const later = parse(table('Inflammation', ['01/20/26'], ['ESR (mm/hr)', '<20', '12']), table('Thyroid', ['01/23/26'], ['TSH (mIU/L)', '0.5 – 2.5', '1.8']));
+  assert.deepEqual(later.rows.map((r) => [r.entry.id, r.collected]), [['sedimentation-rate', null], ['tsh', '2026-01-23']]);
+
+  // With several dates, no value is taken for the current one.
+  const several = runChecks(parse(table('Inflammation', ['01/20/26', '10/20/25'], ['HLA-B27 Antigen', 'Negative', 'Positive', 'Positive'], ['ESR (mm/hr)', '<20', '12', '9'])));
+  assert.equal(several.length, 2);
+  assert.ok(several.every((r) => r.value === null && r.issues.includes('not-read')));
 });
