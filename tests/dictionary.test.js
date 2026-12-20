@@ -133,6 +133,14 @@ test('a title names its specimen between commas, and its date, a reflex or anoth
   ['GLUCOSE', 'Specimen type: CSF', null],
 ]));
 
+test('a title may name its specimen first', () => matches([
+  ...['STOOL CULTURE', 'STOOL PATHOGENS PANEL', 'HAIR METALS', 'HAIR MINERAL ANALYSIS', 'BODY FLUID CHEMISTRY', 'BODY FLUID CELL COUNT', 'Pleural Fluid Analysis', 'BODY FLUID PANEL', 'ORAL FLUID SCREEN', 'HAIR DRUG TEST', 'NAIL DRUG SCREEN', 'SALIVA HORMONE PANEL']
+    .map((title) => ['GLUCOSE', title, null]),
+  ['CORTISOL, SALIVA', 'SALIVA HORMONE PANEL', 'cortisol-saliva'],
+  ['GLUCOSE', 'HAIR LOSS PANEL', 'glucose'],
+  ['GLUCOSE', 'Fluid Street Clinic', 'glucose'],
+]));
+
 test('what follows the label of a specimen is one, not a note', () => matches([
   ['GLUCOSE', 'Specimen: Pleural Fluid', null],
   ['GLUCOSE', 'Source: Stool', null],

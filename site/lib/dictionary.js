@@ -17,12 +17,12 @@ const redCells = (text) => normalizeName(text).replace(/\bRED BLOOD CELLS?\b/g, 
 /** Specimens other than blood and urine, as headings and names say them. The words on one line are one specimen. */
 const SPECIMENS = [
   /\b(CSF|CEREBROSPINAL FLUIDS?)\b/,
-  /\bSALIVARY\b|\b(ORAL FLUIDS?|SALIVA)$/,
+  /\bSALIVARY\b|^SALIVA\b|\b(ORAL FLUIDS?|SALIVA)$/,
   /\bHAIR$/,
   /\bNAILS?$/,
   /\bASPIRATE$/,
   /(?<!\b(ORAL|CEREBROSPINAL) )\bFLUIDS?$/, // pleural, synovial and so on
-  /\bFECAL\b|\b(STOOL|FECES)$/,
+  /\bFECAL\b|^(STOOL|FECES)\b|\b(STOOL|FECES)$/,
 ];
 /** What follows these labels is no note: "Panel: (2) URINALYSIS" is a title, and "Source: Stool" names a specimen. */
 const KEPT = String.raw`\b(panel|source|(specimen|sample)( type)?)`;
@@ -30,9 +30,10 @@ const NOTE = new RegExp(`(?<!${KEPT}):.*?(?=${KEPT}:|$)`, 'gim');
 /** A heading without what follows any other label: that is a note, a name or a date. The line break keeps the labels apart. */
 const withoutNotes = (heading) => heading.replace(NOTE, '\n');
 /** The parts of a heading that may name a specimen. A title has it between commas, in three words at most: "THYROGLOBULIN, FINE NEEDLE ASPIRATE".
+ *  What is done with it may follow: "BODY FLUID CELL COUNT", "HAIR METALS". But a "HAIR LOSS PANEL" is from blood.
  *  In a note or a clinic's name it is among other words: "no hair or nail products". Only CSF can't be, so it counts anywhere. */
 const specimenParts = (heading) => [
-  ...withoutNotes(heading).split(/[,:\n]| {2,}|\bw\/|\b(?:with|and reflex|reflex|collected)\b/i).map(normalizeName).filter((part) => part.split(' ').length <= 3),
+  ...withoutNotes(heading).split(/[,:\n]| {2,}|\bw\/|\b(?:with|and reflex|reflex|collected|culture|chemistry|screen|panel|profile|tests?|drugs?|analysis|metals|minerals?|cell count)\b/i).map(normalizeName).filter((part) => part.split(' ').length <= 3),
   ...normalizeName(heading).match(SPECIMENS[0]) ?? [],
 ];
 /** Antibiotics tested on a germ, and drug panels: from urine or oral fluid, often without saying so. Therapeutic monitoring is about levels in blood. */
