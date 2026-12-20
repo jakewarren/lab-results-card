@@ -84,6 +84,8 @@ test('code by unit', () => {
 
 test('a unit without a code is written as text only', () => {
   assert.deepEqual(obs({ unit: 'mg/L' }).code, { text: 'GLUCOSE' });
+  // So is a viral load's number without a unit.
+  assert.deepEqual(obs({ entry: { ...glucose, codes: { '[IU]/mL': '11011-4', '{Log_IU}/mL': '38180-6', '': '11011-4' } }, unit: '' }).code, { text: 'GLUCOSE' });
 });
 
 test('text-only code', () => {

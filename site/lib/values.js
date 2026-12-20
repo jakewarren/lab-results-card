@@ -23,7 +23,7 @@ const UNIT_MAP = {
   'ai': '{AI}', 'index': '{index}', 'titer': '{titer}',
   // Viral loads: copies or international units per mL, and their logarithms. RU/mL is relative units, as PLA2R is reported.
   'copies/ml': '{copies}/mL', 'log copies/ml': '{Log_copies}/mL', 'log10 copies/ml': '{Log_copies}/mL',
-  'log iu/ml': '{Log_IU}/mL', 'log10 iu/ml': '{Log_IU}/mL', 'ru/ml': '{RU}/mL',
+  'log iu/ml': '{Log_IU}/mL', 'log10 iu/ml': '{Log_IU}/mL', 'logiu/ml': '{Log_IU}/mL', 'ru/ml': '{RU}/mL',
   // G6PD: units per gram of hemoglobin, printed "Hb" or "Hgb".
   'u/g hb': 'U/g{Hb}', 'u/g hgb': 'U/g{Hb}',
   // Ratios to creatinine and stool: "mg/g creat" is not "mg/g".
@@ -129,6 +129,9 @@ export function parseRangeCell(text) {
     return { range: { text: core.replace(/\s+/g, ''), low: toNumber(lo), high: toNumber(hi) }, unit: unitOf(unit) };
   }
   if (t && UCUM_UNITS.has(normalizeUnit(t))) return { range: null, unit: normalizeUnit(t) };
+  // "NOT DETECTED Log IU/mL": without its unit, the logarithm would pass for the amount.
+  const worded = t.match(/^(not detected|none detected|negative)\s+((?![\d<>]).*\/.+)$/i);
+  if (worded) return { range: { text: worded[1] }, unit: normalizeUnit(worded[2]) };
   if (isTiterBound(t) || (WORDS.test(t) && !NO_RANGE.test(t))) return { range: { text: t }, unit: '' };
   return { range: null, unit: '' };
 }

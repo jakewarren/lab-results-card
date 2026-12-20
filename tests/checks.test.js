@@ -45,6 +45,18 @@ test('unitIssue', () => {
   assert.equal(unitIssue(GLUCOSE, 'constructor'), true);
 });
 
+test('unitIssue: a viral load without a unit may be the amount or its logarithm, so only words need none', () => {
+  const load = { id: 'load', codes: { '[IU]/mL': 'x', '{Log_IU}/mL': 'y', '': 'x' } };
+  for (const value of [num(6.1), cens('<', 1.18), txt('<1.18 NOT DETECTED')]) {
+    assert.equal(unitIssue(load, '', value), true, value.text);
+    assert.equal(unitIssue(load, '{Log_IU}/mL', value), false, value.text);
+    assert.deepEqual(check([row({ entry: load, value, unit: '', range: null })], { pdfText: '' }), [['unit-unexpected']], value.text);
+  }
+  assert.equal(unitIssue(load, '', txt('NOT DETECTED')), false);
+  // With one code for every unit, or none for a logarithm, nothing is in doubt.
+  for (const codes of [{ '{index}': 'x', '': 'x' }, { '': 'x', 'mg/dL': 'y' }]) assert.equal(unitIssue({ codes }, '', num(6.1)), false);
+});
+
 test('unit-unexpected', () => {
   assert.deepEqual(check([row({ unit: 'mmol/L' })]), [['unit-unexpected']]);
   assert.deepEqual(check([row({ entry: null, unit: 'mmol/L' })]), [[]]);

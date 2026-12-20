@@ -65,6 +65,17 @@ test('parseRangeCell', () => {
   assert.deepEqual(r('0-15').range, { text: '0-15', low: 0, high: 15 });
 });
 
+test('parseRangeCell: the unit behind a range in words', () => {
+  const r = (t) => parseRangeCell(t);
+  assert.deepEqual(r('NOT DETECTED Log IU/mL'), { range: { text: 'NOT DETECTED' }, unit: '{Log_IU}/mL' });
+  assert.deepEqual(r('None Detected copies/mL'), { range: { text: 'None Detected' }, unit: '{copies}/mL' });
+  assert.deepEqual(r('NEGATIVE mg/dL (calc)'), { range: { text: 'NEGATIVE' }, unit: 'mg/dL' });
+  // A unit that isn't known is kept, so that the row needs a check.
+  assert.deepEqual(r('NOT DETECTED Log cps/mL'), { range: { text: 'NOT DETECTED' }, unit: 'Log cps/mL' });
+  for (const t of ['NEGATIVE', 'NOT DETECTED', 'NON-REACTIVE', 'NONE SEEN', 'NEGATIVE AI']) assert.deepEqual(r(t), { range: { text: t }, unit: '' }, t);
+  for (const t of ['NONE SEEN /HPF', 'NEGATIVE 0-5 /HPF', 'NEGATIVE <1.0 S/CO']) assert.deepEqual(r(t), { range: null, unit: '' }, t);
+});
+
 test('normalizeUnit', () => {
   const cases = {
     'MG/DL': 'mg/dL', 'mcg/dL': 'ug/dL', 'UG/DL': 'ug/dL', 'IU/ML': '[IU]/mL', 'uIU/mL': 'u[IU]/mL', 'mIU/L': 'm[IU]/L',
@@ -76,7 +87,7 @@ test('normalizeUnit', () => {
     'NEG AI': '{AI}', NEG: '', uM: 'umol/L', 'nmol/min/mL': 'nmol/min/mL', 'mOsm/kg': 'mosm/kg', 'mcg/g creat': 'ug/g{creat}', '% baseline': '%',
     sec: 's', seconds: 's', 'ng/L': 'ng/L', 'ng/mL/h': 'ng/mL/h', 'ng/mL/hr': 'ng/mL/h', 'ng/mL RBC': 'ng/mL{RBCs}', '/100 WBC': '/100{WBCs}',
     'copies/mL': '{copies}/mL', 'Copies/mL': '{copies}/mL', 'log copies/mL': '{Log_copies}/mL', 'Log Copies/mL': '{Log_copies}/mL', 'log10 copies/mL': '{Log_copies}/mL',
-    'log IU/mL': '{Log_IU}/mL', 'Log IU/mL': '{Log_IU}/mL', 'log10 IU/mL': '{Log_IU}/mL', 'RU/mL': '{RU}/mL', 'U/g Hb': 'U/g{Hb}', 'U/g Hgb': 'U/g{Hb}',
+    'log IU/mL': '{Log_IU}/mL', 'Log IU/mL': '{Log_IU}/mL', 'log10 IU/mL': '{Log_IU}/mL', 'LogIU/mL': '{Log_IU}/mL', 'RU/mL': '{RU}/mL', 'U/g Hb': 'U/g{Hb}', 'U/g Hgb': 'U/g{Hb}',
     'mg/g creat': 'mg/g{creat}', 'mcg/g': 'ug/g', 'mg/g': 'mg/g', 'g/dL(%)': 'g/dL', 'g/dL (%)': 'g/dL',
     'mg/L FEU': 'mg/L{FEU}', 'mcg/mL FEU': 'ug/mL{FEU}', 'ug/mL FEU': 'ug/mL{FEU}', 'ng/mL FEU': 'ng/mL{FEU}', 'ng/mL DDU': 'ng/mL{DDU}',
   };

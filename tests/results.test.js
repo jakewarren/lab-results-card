@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createDictionary } from '../site/lib/dictionary.js';
+import { codeFor } from '../site/lib/fhir.js';
 import { findResults } from '../site/lib/results.js';
 import { L, loadDict } from './helpers.js';
 
@@ -894,6 +895,44 @@ test('blood alcohol is printed in mg/dL and in g/dL(%), and both are read', () =
       assert.deepEqual(rows.map((r) => [r.entry?.id, r.value?.text, r.unit, r.issues]), [['ethyl-alcohol-blood', '80', 'mg/dL', []], ['ethyl-alcohol-blood', '0.080', 'g/dL', []]], JSON.stringify(second));
     }
   }
+});
+
+const VIRAL_LOADS = [
+  ['HEPATITIS C VIRAL RNA, QUANTITATIVE, REAL-TIME PCR', 'IU/mL', '11011-4', '38180-6'],
+  ['HEPATITIS B VIRUS DNA, QUANTITATIVE, REAL-TIME PCR', 'IU/mL', '42595-9', '48398-2'],
+  ['HIV-1 RNA, QUANTITATIVE, REAL-TIME PCR', 'copies/mL', '20447-9', '29541-0'],
+  ['CYTOMEGALOVIRUS DNA, QUANTITATIVE, REAL-TIME PCR', 'IU/mL', '72493-0', '72494-8'],
+  ['EPSTEIN-BARR VIRUS DNA, QUANTITATIVE, REAL-TIME PCR', 'IU/mL', '43730-1', '108213-0'],
+];
+/** Value and code of each row. */
+const coded = (...lines) => findResults(lines.map((cells, i) => L(100 + 12 * i, cells)), realDict)
+  .map((r) => [r.value?.text ?? null, r.entry ? codeFor(r.entry, r.unit, r.value) ?? null : null]);
+
+test('a viral load and its logarithm have codes of their own, also with their unit behind a range in words', () => {
+  for (const [name, unit, amount, log] of VIRAL_LOADS) {
+    const load = (value, ...range) => [[[40, name], [200, value], [330, range[0]]], ...range.slice(1).map((text) => [[330, text]])];
+    for (const words of ['NOT DETECTED', 'None Detected', 'Negative']) {
+      assert.deepEqual(coded(HEADER, ...load('1250000', `${words} ${unit}`), ...load('6.10', `${words} Log ${unit}`)), [['1250000', amount], ['6.10', log]], `${name} ${words}`);
+      assert.deepEqual(coded(HEADER, ...load('6.10', words, `Log ${unit}`)), [['6.10', log]], `${name} ${words}, unit below`);
+      assert.deepEqual(coded(HEADER, ...load('6.10', `${words} Log`, unit)), [['6.10', log]], `${name} ${words} Log, unit below`);
+      const myQuest = [[57, name], [356, '6.10'], [420, `Reference Range: ${words} Log ${unit}`]];
+      assert.deepEqual(coded([[57, 'Analyte'], [356, 'Value']], myQuest), [['6.10', log]], `${name} ${words}, MyQuest`);
+    }
+    assert.deepEqual(coded(HEADER, ...load('NOT DETECTED', `NOT DETECTED ${unit}`), ...load('NOT DETECTED', `NOT DETECTED Log ${unit}`)), [['NOT DETECTED', amount], ['NOT DETECTED', log]], name);
+    assert.deepEqual(coded(HEADER, ...load('NOT DETECTED', 'NOT DETECTED')), [['NOT DETECTED', amount]], name);
+    // Without a unit, or with one that isn't known, a number may be either.
+    for (const range of ['NOT DETECTED', 'NOT DETECTED Log kcps/mL']) assert.deepEqual(coded(HEADER, ...load('6.10', range)), [['6.10', null]], `${name} ${range}`);
+    assert.deepEqual(coded(HEADER, [[40, name], [200, '6.10']]), [['6.10', null]], name);
+  }
+  assert.deepEqual(coded(HEADER, [[40, VIRAL_LOADS[0][0]], [200, '6.10'], [330, '<1.18 LogIU/mL']]), [['6.10', '38180-6']]);
+});
+
+test('a unit behind a range in words gives a dipstick in words none, and a number its own', () => {
+  const urine = (name, value) => coded(HEADER, [[43, 'URINALYSIS Collected: 02/03/2026 04:05 PM UTC']], [[53.5, name], [200, value], [330, 'NEGATIVE mg/dL']]);
+  for (const [name, code] of [['GLUCOSE', '25428-4'], ['KETONES', realDict.match('KETONES', 'URINALYSIS').codes['']], ['PROTEIN', realDict.match('PROTEIN', 'URINALYSIS').codes['']]]) {
+    assert.deepEqual(urine(name, 'NEGATIVE'), [['NEGATIVE', code]], name);
+  }
+  assert.deepEqual(urine('GLUCOSE', '500'), [['500', '5792-7']]);
 });
 
 test('a status read as the result of a urine heading leaves urine nearby', () => {

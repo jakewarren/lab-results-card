@@ -1,6 +1,9 @@
 /** @typedef {{id:string, name:string, category:string, codes:Record<string,string>, aliases:string[], context?:string}} DictEntry
  *  codes: UCUM unit → LOINC; key "" = no unit / qualitative; first key is the default. */
 
+/** Whether a test is also reported as a logarithm, as viral loads are: then its number says nothing without a unit. @param {DictEntry} entry */
+export const hasLogarithm = (entry) => Object.keys(entry.codes).some((unit) => unit.startsWith('{Log_'));
+
 /** Uppercase, punctuation to spaces (keeps %), trailing CALC/CALCULATED dropped, except for osmolality: calculated, it is another test.
  *  A + between words becomes PLUS: "EPA+DPA+DHA" is one test, the lines "EPA", "DPA" and "DHA" are three. */
 export function normalizeName(text) {

@@ -374,6 +374,13 @@ test('a correct answer for a whole report is ready', () => {
   ]);
 });
 
+test('the unit behind a range in words is for a viral load, not for a dipstick in words', () => {
+  const unitOf = (name, value, range) => whole(review([]), { name, test: name, value, range })[0].unit;
+  assert.equal(unitOf('Hepatitis C viral load', '6.10', 'NOT DETECTED Log IU/mL'), '{Log_IU}/mL');
+  assert.equal(unitOf('Hepatitis C viral load', 'NOT DETECTED', 'NOT DETECTED Log IU/mL'), '{Log_IU}/mL');
+  assert.equal(unitOf('Urine ketones', 'NEGATIVE', 'NEGATIVE mg/dL'), '');
+});
+
 test('every result from a scan needs a check', () => {
   const scan = review([]);
   assert.equal(scan.report.hasText, false);

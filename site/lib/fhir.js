@@ -1,3 +1,4 @@
+import { hasLogarithm } from './dictionary.js';
 import { UCUM_UNITS } from './values.js';
 
 const LOINC = 'http://loinc.org';
@@ -5,8 +6,10 @@ const UCUM = 'http://unitsofmeasure.org';
 const INTERP = 'http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation';
 const CATEGORY = 'http://terminology.hl7.org/CodeSystem/observation-category';
 
-/** @param {import('./dictionary.js').DictEntry} entry @param {string} unit @returns {string|undefined} undefined when the entry lists no code for the unit */
-export function codeFor(entry, unit) {
+/** @param {import('./dictionary.js').DictEntry} entry @param {string} unit @param {import('./values.js').Value} [value]
+ *  @returns {string|undefined} undefined when the entry lists no code for the unit, or when a viral load's number has none: it may be the logarithm */
+export function codeFor(entry, unit, value) {
+  if (unit === '' && /\d/.test(value?.text) && hasLogarithm(entry)) return undefined;
   return Object.hasOwn(entry.codes, unit) ? entry.codes[unit] : undefined;
 }
 
@@ -17,7 +20,7 @@ function quantity(value, unit) {
 
 function observation(row, collected) {
   const { entry, value, unit, range, flag } = row;
-  const code = entry && codeFor(entry, unit);
+  const code = entry && codeFor(entry, unit, value);
   const o = {
     resourceType: 'Observation',
     status: 'final',

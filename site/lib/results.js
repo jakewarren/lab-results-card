@@ -1,4 +1,4 @@
-import { normalizeName } from './dictionary.js';
+import { hasLogarithm, normalizeName } from './dictionary.js';
 import {
   parseValueCell, parseRangeCell, isFlagToken, isNoResult, isTiterBound, normalizeUnit, hasCollected, parseCollected, isDatedLike, isSameDate, NO_RANGE, UCUM_UNITS,
 } from './values.js';
@@ -141,6 +141,10 @@ const readRange = (cells) => parseRangeCell(cells.map((c) => c.text.trim()).join
 
 // "98765-4321" is a zip code.
 const hasNumbers = (range) => (range?.low ?? range?.high) !== undefined && !(range.low > range.high);
+/** The unit behind a range. "NEGATIVE mg/dL" gives a dipstick's "NEGATIVE" none, but a viral load in words needs it: its logarithm has a code of its own.
+ *  @param {{range:Range|null, unit:string}} printed @param {Value|null|undefined} value @param {DictEntry|null|undefined} entry @returns {string} */
+export const unitBehind = ({ range, unit }, value, entry) => (value?.kind === 'text' && range && !hasNumbers(range)
+  && entry && '' in entry.codes && !hasLogarithm(entry) ? '' : unit);
 const isIn = (cell, span) => cell.x >= span?.from && cell.x < span.to;
 const isCode = (cell) => /^0\d$/.test(cell.text.trim());
 const isNumber = (cell) => /quantity|censored/.test(parseValueCell(cell.text)?.value.kind);
@@ -504,7 +508,7 @@ export function findResults(lines, dict, { copy = 0, collected: reportDate = lin
       range = longer;
       used++;
     }
-    unit ||= range.unit;
+    unit ||= unitBehind(range, value, entry);
     // "RANDOM URINE" below a test may be the rest of its name, or the next heading.
     const first = splitLine(lines[i], cols).name;
     const isUrineBelow = !UNFINISHED.test(first)
