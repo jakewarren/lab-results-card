@@ -34,7 +34,7 @@ test('every entry has a known category', () => {
   const known = [
     'Blood count', 'Blood type', 'Metabolic & electrolytes', 'Kidneys', 'Liver & pancreas', 'Diabetes & glucose', 'Heart & lipids',
     'Thyroid', 'Hormones', 'Iron', 'Vitamins & minerals', 'Fatty acids', 'Inflammation & immunity', 'Autoimmunity', 'Infections',
-    'Allergies', 'Food sensitivities', 'Metals & toxins', 'Genetics', 'Brain', 'Urine',
+    'Allergies', 'Food sensitivities', 'Metals & toxins', 'Genetics', 'Brain', 'Urine', 'Medications',
   ];
   const used = new Set();
   for (const e of load().tests) {
