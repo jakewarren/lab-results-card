@@ -37,6 +37,9 @@ const specimenParts = (heading) => [
 ];
 /** Antibiotics tested on a germ, and drug panels: from urine or oral fluid, often without saying so. Therapeutic monitoring is about levels in blood. */
 const NOT_DRUG_LEVELS = /\b(CULTURE|SUSCEPTIBILITY|SUSCEPTIBILITIES|MIC|ISOLATE|CONFIRMATION|DRUG SCREEN|(?<!THERAPEUTIC )DRUG MONITORING)\b/;
+/** Titles of a level that isn't the drug's usual one, and the names that say which one they are: under "PHENYTOIN, FREE" a bare "PHENYTOIN" doesn't. */
+const OTHER_LEVEL = /\b(FREE|PEAK|TROUGH|RBCS?)\b/;
+const OWN_LEVEL = /\b(FREE|PEAK|TROUGH|RBCS?|TOTAL|RANDOM|SERUM)\b/;
 
 /** @param {{tests: DictEntry[]}} data */
 export function createDictionary(data) {
@@ -59,10 +62,11 @@ export function createDictionary(data) {
     // The same goes for other specimens: "GLUCOSE, CSF" above "GLUCOSE" is not blood glucose.
     const parts = specimenParts(context);
     const others = SPECIMENS.filter((s) => parts.some((part) => s.test(part)));
-    const isDrugPanel = NOT_DRUG_LEVELS.test(normalizeName(withoutNotes(context)));
+    const title = ` ${redCells(withoutNotes(context))} `;
+    const isOtherLevel = (e) => NOT_DRUG_LEVELS.test(title) || (OTHER_LEVEL.test(title) && !OWN_LEVEL.test(bare) && keys(e).some((k) => title.includes(` ${k} `)));
     const fits = cands.filter((e) => (!inContext('URIN') || /urine/i.test(e.name))
       && others.every((s) => keys(e).some((k) => s.test(k)))
-      && !(e.category === 'Medications' && isDrugPanel));
+      && !(e.category === 'Medications' && isOtherLevel(e)));
     return fits.find((e) => e.context && inContext(normalizeName(e.context))) ?? fits.find((e) => !e.context) ?? null;
   }
 

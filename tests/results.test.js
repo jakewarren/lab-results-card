@@ -887,6 +887,15 @@ test("a title's specimen holds for all its tests, and one in a page header for n
   for (const note of ['Patient Name: Fluid Street Clinic', 'Fasting: drink fluids as needed']) assert.deepEqual(found(note), ['glucose', 'albumin'], note);
 });
 
+test('a level that may be free or total is listed without a code', () => {
+  for (const [title, name, value, range] of [['PHENYTOIN, FREE', 'PHENYTOIN', '1.2', '1.0-2.0 mcg/mL'], ['LITHIUM, RBCS', 'LITHIUM', '0.3', 'mmol/L'], ['VALPROIC ACID, TOTAL AND FREE', 'VALPROIC ACID', '80', '50-100 mcg/mL']]) {
+    for (const x of [50, 60]) {
+      const rows = findResults([HEADER, [[40, title]], [[x, name], [200, value], [330, range]]].map((cells, i) => L(100 + 12 * i, cells)), realDict);
+      assert.deepEqual(rows.map((r) => [r.entry, r.name, r.rawText.includes(value)]), [[null, name, true]], `${title} ${x}`);
+    }
+  }
+});
+
 test("a culture's specimen ends with its block", () => {
   const found = (...lines) => findResults([HEADER, ...lines].map((cells, i) => L(100 + 12 * i, cells)), realDict).filter((r) => r.value).map((r) => [r.entry?.id ?? null, ...r.issues]);
   const tests = { tsh: ['2.1', '0.40-4.50 mIU/L'], glucose: ['88', '65-99 mg/dL'], lithium: ['0.7', '0.6-1.2 mmol/L'] };

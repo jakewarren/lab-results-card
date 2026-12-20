@@ -179,6 +179,37 @@ test("a drug's name in a culture or a drug screen is not its level in blood", ()
   ['CLONAZEPAM', '', 'clonazepam'],
 ]));
 
+test("a bare drug name under the title of its free, peak, trough or red cell level is not the total", () => matches([
+  ['PHENYTOIN', 'PHENYTOIN, FREE', null],
+  ['CARBAMAZEPINE', 'Carbamazepine, Free', null],
+  ['VALPROIC ACID', 'VALPROIC ACID, FREE Collected: 02/03/2026 04:05 PM UTC', null],
+  ['PHENYTOIN', 'FREE PHENYTOIN', null],
+  ['PHENYTOIN', 'Panel: (2) PHENYTOIN, FREE', null],
+  ['LITHIUM', 'LITHIUM, RBCS', null],
+  ['LITHIUM', 'LITHIUM, RBC', null],
+  ['LITHIUM', 'LITHIUM, RED BLOOD CELLS', null],
+  ['VANCOMYCIN', 'VANCOMYCIN, TROUGH', null],
+  ['GENTAMICIN', 'GENTAMICIN, PEAK', null],
+  ['DIGOXIN LEVEL', 'DIGOXIN, FREE', null],
+  // It says both, so the bare name may be either.
+  ['PHENYTOIN', 'PHENYTOIN, FREE AND TOTAL', null],
+  ['VALPROIC ACID', 'VALPROIC ACID, TOTAL AND FREE', null],
+  ['CARBAMAZEPINE', 'CARBAMAZEPINE AND METABOLITE, FREE/BOUND/TOTAL', null],
+  // A name that says which one it is still matches.
+  ['PHENYTOIN, FREE', 'PHENYTOIN, FREE', 'phenytoin-free'],
+  ['PHENYTOIN, TOTAL', 'PHENYTOIN, TOTAL AND FREE', 'phenytoin'],
+  ['VALPROIC ACID, TOTAL', 'VALPROIC ACID, TOTAL AND FREE', 'valproic-acid'],
+  ['VANCOMYCIN, PEAK', 'VANCOMYCIN, PEAK AND TROUGH', 'vancomycin-peak'],
+  ['VANCOMYCIN, RANDOM', 'VANCOMYCIN, TROUGH', 'vancomycin'],
+  ['LITHIUM, SERUM', 'LITHIUM, RBCS', 'lithium'],
+  ['CYCLOSPORINE A TROUGH, LC/MS/MS, BLOOD', 'CYCLOSPORINE A TROUGH, LC/MS/MS, BLOOD', 'cyclosporine-a-trough'],
+  // The words are about something else, or in a note.
+  ['PHENYTOIN', 'PHENYTOIN', 'phenytoin'],
+  ['LITHIUM', 'T4, FREE', 'lithium'],
+  ['LITHIUM', 'CBC (H/H, RBC, INDICES, WBC, PLT)', 'lithium'],
+  ['LITHIUM', 'LITHIUM  Comment: trough, drug free since Monday', 'lithium'],
+]));
+
 test('a culture, a confirmation or a sensitivity in the heading of any other test changes nothing', () => matches([
   ['GLUCOSE', 'URINALYSIS, COMPLETE W/REFLEX TO CULTURE', 'urine-glucose'],
   ['HEPATITIS B SURFACE ANTIGEN', 'HEPATITIS B SURFACE ANTIGEN W/REFL CONFIRMATION', 'hepatitis-b-surface-antigen'],
