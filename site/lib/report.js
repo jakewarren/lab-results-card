@@ -36,7 +36,8 @@ export function splitCopies(lines) {
     const own = lines.filter((l) => l.page === page);
     const found = findPatient(own);
     // "Continued from page 1" is on another page.
-    const isFirst = own.some((l) => /\bpage\W*1\b/i.test(l.text.replace(/\b(from|see|on)\s+page\W*1\b/gi, '')));
+    const isFirst = own.some((l) => /\bpage\W*1\b/i.test(l.text.replace(/\b(from|see|on)\s+page\W*1\b/gi, ''))
+      || (isNameFooter(l, found) && l.cells.some((c) => /^1 ?\/ ?\d+$/.test(c.text.trim()))));
     if (!copies.length || isFirst || comparePatients(patient, found).includes(false)) {
       copies.push(own);
       patient = found;

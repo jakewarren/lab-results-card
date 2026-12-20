@@ -1914,4 +1914,7 @@ test('a header without a range column counts only if no full header came before 
   // In a comment it is the top of a small table.
   const rows = find(HEADER, [[40, 'GLUCOSE'], [200, '88'], [330, '65-99 mg/dL']], short2, [[40, 'TSH'], [200, '2.1'], [330, '0.40-4.50 mIU/L']]);
   assert.deepEqual(rows.map((r) => [r.entry.id, r.value.text, r.range.text, r.issues.length]), [['glucose', '88', '65-99', 0], ['tsh', '2.1', '0.40-4.50', 0]]);
+  // Also if a range is printed in words further down: the value is still in the column of those out of range.
+  const [tsh] = find(HEADER, short2, [[40, 'TSH'], [260, '5.21'], [330, '0.40-4.50 mIU/L']], [[40, 'For adults'], [330, 'Reference Range: 0.40-4.50']]);
+  assert.deepEqual([tsh.value.text, tsh.flag], ['5.21', 'A']);
 });

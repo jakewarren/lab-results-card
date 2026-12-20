@@ -396,14 +396,6 @@ export function findResults(lines, dict, { copy = 0, collected: reportDate = lin
     isNewPanel = false;
   }
 
-  /** Whether a header without a range column, at line i, is of results: Instalab's, or MyQuest's, where rows have ranges of their own. */
-  function isResultTable(i) {
-    const { value } = readColumns(lines[i]);
-    const end = lines.findIndex((l, n) => n > i && readColumns(l)?.range !== undefined);
-    return /^biomarker$/i.test(lines[i].cells[0].text.trim())
-      || lines.slice(i + 1, end < 0 ? undefined : end).some((l) => l.cells.some((c) => c.x > value && /^\s*reference range:/i.test(c.text)));
-  }
-
   /** The test that line i names, if the line has no result. */
   function loneTest(i) {
     const { name, cells } = lines[i] ? splitLine(lines[i], cols) : {};
@@ -626,8 +618,8 @@ export function findResults(lines, dict, { copy = 0, collected: reportDate = lin
       lastDate = collected;
     }
     const columns = isOtherTable(line) ? null : readColumns(line);
-    // Below a full header, one without a range column may be the top of a table in a comment.
-    if (columns && columns.range === undefined && cols.range !== undefined && !isResultTable(i)) {
+    // Below a full header, one without a range column is the top of a table in a comment, unless it is Instalab's. MyQuest's are in a copy of their own.
+    if (columns && columns.range === undefined && cols.range !== undefined && !/^biomarker$/i.test(line.cells[0].text.trim())) {
       sinceResult.push(line);
       continue;
     }

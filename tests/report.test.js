@@ -713,10 +713,15 @@ test('the MyQuest layout: no label on the name, the range in its row, and a foot
     assert.equal(report.copies, 1);
     assert.deepEqual(full(runChecks(report)), expected);
   }
-  // After a report of the same person with a full header, in the same copy: "1 / 1" starts no new one.
-  const before = [[[10, 'Patient: DOE, JANE'], [200, 'DOB: 02/03/1985'], [400, 'Collected: 01/20/2026 09:47']], HEADER, [[30, 'COMPREHENSIVE METABOLIC PANEL']], GLUCOSE];
-  const after = read([...page(1, ...before), ...page(2, ...top, ...first, ...second, ...key, footer(1, 1))]);
-  assert.deepEqual([after.copies, full(runChecks(after))], [1, [['glucose', '88', 'mg/dL', '65-99', null, ''], ...expected]]);
+  // Behind another report of the same person, "1 / 2" starts a new part. The small table in the first one's comment changes no columns.
+  const before = [
+    [[10, 'Patient: DOE, JANE'], [200, 'DOB: 02/03/1985'], [400, 'Collected: 01/20/2026 09:47']], HEADER, [[30, 'THYROID PANEL']],
+    [[40, 'Analyte'], [200, 'Value']], [[40, 'TSH'], [260, '5.21'], [330, '0.40-4.50 mIU/L'], [480, 'IG']],
+  ];
+  const plain = [[[54, 'ZORBLAX SCREEN']], [[57, 'Analyte'], right(356, 'Value')], [[57, 'ZORBLAX SCREEN'], right(356, 'POSITIVE')]];
+  const after = read([...page(1, ...before), ...page(2, ...top, ...plain, ...first, footer(1, 2)), ...page(3, ...second, ...key, footer(2, 2))]);
+  assert.deepEqual([after.copies, after.otherReports], [2, 0]);
+  assert.deepEqual(full(runChecks(after)), [['ZORBLAX SCREEN', 'POSITIVE', '', null, null, ''], ...expected, ['tsh', '5.21', 'm[IU]/L', '0.40-4.50', 'A', '']]);
 });
 
 test('only a name stands for the patient above the birth date', () => {
