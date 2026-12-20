@@ -28,6 +28,8 @@ const UNIT_MAP = {
   'u/g hb': 'U/g{Hb}', 'u/g hgb': 'U/g{Hb}',
   // Ratios to creatinine and stool: "mg/g creat" is not "mg/g".
   'mg/g creat': 'mg/g{creat}', 'mcg/g': 'ug/g',
+  // Blood alcohol: grams per dL are its percent.
+  'g/dl(%)': 'g/dL', 'g/dl (%)': 'g/dL',
 };
 
 export const UCUM_UNITS = new Set(Object.values(UNIT_MAP));

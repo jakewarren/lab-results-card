@@ -886,6 +886,16 @@ test("a title's specimen holds for all its tests, and one in a page header for n
   for (const note of ['Patient Name: Fluid Street Clinic', 'Fasting: drink fluids as needed']) assert.deepEqual(found(note), ['glucose', 'albumin'], note);
 });
 
+test('blood alcohol is printed in mg/dL and in g/dL(%), and both are read', () => {
+  for (const unit of ['g/dL(%)', 'g/dL (%)']) {
+    for (const second of [[[200, '0.080'], [330, `<0.010 ${unit}`]], [[200, `0.080 ${unit}`], [330, '<0.010']], [[200, '0.080'], [260, unit], [330, '<0.010']]]) {
+      const lines = [HEADER, [[40, 'ALCOHOL, ETHYL'], [200, '80'], [330, '<10 mg/dL']], [[40, 'ALCOHOL, ETHYL'], ...second]];
+      const rows = findResults(lines.map((cells, i) => L(100 + 12 * i, cells)), realDict);
+      assert.deepEqual(rows.map((r) => [r.entry?.id, r.value?.text, r.unit, r.issues]), [['ethyl-alcohol-blood', '80', 'mg/dL', []], ['ethyl-alcohol-blood', '0.080', 'g/dL', []]], JSON.stringify(second));
+    }
+  }
+});
+
 test('a status read as the result of a urine heading leaves urine nearby', () => {
   for (const text of ['IG', 'Corrected', '01']) {
     for (const header of [[HEADER], []]) {

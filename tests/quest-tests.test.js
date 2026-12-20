@@ -88,6 +88,9 @@ const QUEST_TESTS = {
     ['ACETAMINOPHEN', '', 'mcg/mL', '3298-7'],
     ['ACETAMINOPHEN', '', 'mg/L', '3298-7'],
     ['SALICYLATE', '', 'mg/dL', '4024-6'],
+    ['ALCOHOL, ETHYL', '', 'mg/dL', '5640-8'],
+    ['ETHYL ALCOHOL, BLOOD', '', 'mg/dL', '5640-8'],
+    ['ALCOHOL, ETHYL', '', 'g/dL(%)', '5640-8'],
     ['NORTRIPTYLINE', '', 'ng/mL', '3872-9'],
     ['NORTRIPTYLINE', '', 'mcg/L', '3872-9'],
     ['DESIPRAMINE', '', 'ng/mL', '3531-1'],
@@ -349,9 +352,9 @@ const QUEST_TESTS = {
     ['SARS-COV-2 TOTAL ANTIBODY, SPIKE, SEMI-QUANTITATIVE', '', 'U/mL', '94769-7'],
     ['SARS-COV-2 ANTIBODY, SPIKE, SEMI-QUANTITATIVE', '', 'U/mL', '94769-7'],
     ['SARS-COV-2 SPIKE TOTAL ANTIBODY', '', 'U/mL', '94769-7'],
-    ['HETEROPHILE, MONO SCREEN', '', '', '6425-3'],
-    ['HETEROPHILE ANTIBODY', '', '', '6425-3'],
-    ['MONO SCREEN', '', '', '6425-3'],
+    ['HETEROPHILE, MONO SCREEN', '', '', '5213-4'],
+    ['HETEROPHILE ANTIBODY', '', '', '5213-4'],
+    ['MONO SCREEN', '', '', '5213-4'],
     ['DNASE-B ANTIBODY', '', 'U/mL', '5133-4'],
     ['ANTI-DNASE B', '', 'U/mL', '5133-4'],
     ['DEOXYRIBONUCLEASE B ANTIBODY', '', 'U/mL', '5133-4'],
@@ -415,6 +418,7 @@ const QUEST_TESTS = {
     ['GAD-65 ANTIBODY', '', 'IU/mL', '56540-8'],
     ['GAD65 ANTIBODY', '', 'IU/mL', '56540-8'],
     ['GLUTAMIC ACID DECARBOXYLASE ANTIBODY', '', 'IU/mL', '56540-8'],
+    ['21 HYDROXYLASE ANTIBODY', '', '', '85363-0'],
     ['IA-2 ANTIBODY', '', 'U/mL', '56718-0'],
     ['IA-2 AUTOANTIBODY', '', 'U/mL', '56718-0'],
     ['ISLET ANTIGEN 2 ANTIBODY', '', 'U/mL', '56718-0'],
@@ -446,6 +450,8 @@ const QUEST_TESTS = {
     ['VITAMIN B2 (RIBOFLAVIN)', '', 'nmol/L', '49038-3'],
     ['VITAMIN B2', '', 'nmol/L', '49038-3'],
     ['RIBOFLAVIN', '', 'nmol/L', '49038-3'],
+    ['VITAMIN B3', '', 'ng/mL', '18244-4'],
+    ['VITAMIN B3 (NIACIN)', '', 'ng/mL', '18244-4'],
     ['VITAMIN B2 (RIBOFLAVIN)', '', 'mcg/L', '2924-9'],
     ['VITAMIN B2 (RIBOFLAVIN)', '', 'ng/mL', '2924-9'],
     ['VITAMIN B5 (PANTOTHENIC ACID)', '', 'mcg/L', '2722-7'],
@@ -467,6 +473,9 @@ const QUEST_TESTS = {
     ['COBALT, BLOOD', '', 'mcg/L', '5625-9'],
     ['COBALT, WHOLE BLOOD', '', 'mcg/L', '5625-9'],
     ['COBALT, BLOOD', '', 'ng/mL', '5625-9'],
+    ['COBALT, SERUM/PLASMA', '', 'mcg/L', '5627-5'],
+    ['COBALT, SERUM', '', 'mcg/L', '5627-5'],
+    ['COBALT, SERUM/PLASMA', '', 'ng/mL', '5627-5'],
     ['ZINC, RBC', '', 'mcg/mL', '5761-2'],
     ['RBC ZINC', '', 'mcg/mL', '5761-2'],
     ['ZINC, RED BLOOD CELLS', '', 'mcg/mL', '5761-2'],
@@ -565,6 +574,8 @@ const QUEST_TESTS = {
     ['TOTAL COMPLEMENT', '', 'U/mL', '4532-8'],
     ['C1 ESTERASE INHIBITOR, PROTEIN', '', 'mg/dL', '4477-6'],
     ['C1 INHIBITOR PROTEIN', '', 'mg/dL', '4477-6'],
+    ['C1 ESTERASE INHIBITOR, FUNCTIONAL', '', '%', '10634-4'],
+    ['C1 INHIBITOR, FUNCTIONAL', '', '%', '10634-4'],
   ],
   'Hormones and metabolism': [
     ['T3, REVERSE, LC/MS/MS', '', 'ng/dL', '3052-8'],
@@ -660,6 +671,11 @@ const QUEST_TESTS = {
     ['CALPROTECTIN, STOOL', '', 'mcg/g', '38445-3'],
     ['CALPROTECTIN, FECAL', '', 'mcg/g', '38445-3'],
     ['FECAL CALPROTECTIN', '', 'mcg/g', '38445-3'],
+    ['LACTOFERRIN, QN, STOOL', '', 'mcg/mL', '42924-1'],
+    ['LACTOFERRIN, QUANTITATIVE, STOOL', '', 'mcg/mL', '42924-1'],
+    ['ALPHA-1-ANTITRYPSIN, FECES', '', 'mg/dL', '9407-8'],
+    ['ALPHA-1-ANTITRYPSIN, RANDOM FECES', '', 'mg/dL', '9407-8'],
+    ['ALPHA-1-ANTITRYPSIN, STOOL', '', 'mg/dL', '9407-8'],
     ['FECAL GLOBIN BY IMMUNOCHEMISTRY (INSURE)', '', '', '29771-3'],
     ['FECAL GLOBIN BY IMMUNOCHEMISTRY', '', '', '29771-3'],
     ['FECAL GLOBIN', '', '', '29771-3'],
@@ -710,6 +726,7 @@ test('Quest prints it, the dictionary knows it', () => {
 test('a name that another test also goes by matches nothing', () => {
   const dict = createDictionary(load());
   for (const n of ['SEROTONIN', 'HIV-1 RNA', 'HEPATITIS C VIRAL RNA', 'HEPATITIS B VIRUS DNA', 'FACTOR VIII ACTIVITY', 'TCT', 'NSE']) assert.equal(dict.match(n), null, n);
+  for (const n of ['COBALT', 'LACTOFERRIN', 'LACTOFERRIN, STOOL', 'ETHANOL', 'ALCOHOL', 'C1 ESTERASE INHIBITOR', 'C1 INHIBITOR', '21 HYDROXYLASE']) assert.equal(dict.match(n), null, n);
   // Whole blood is the more common test, in the same unit.
   for (const heading of ['', 'VITAMIN B1 (THIAMINE), BLOOD, LC/MS/MS']) assert.notEqual(dict.match('VITAMIN B1 (THIAMINE)', heading)?.id, 'vitamin-b1', heading);
 });
@@ -732,6 +749,7 @@ test('medications: look-alikes have codes of their own', () => {
 test('a blood level is never the answer under a urine heading', () => {
   const dict = createDictionary(load());
   for (const n of ['LITHIUM', 'DIGOXIN', 'GABAPENTIN']) assert.equal(dict.match(n, 'DRUG MONITORING, URINE'), null, n);
+  for (const heading of ['ALCOHOL, ETHYL, URINE', 'DRUG SCREEN, 10 PANEL']) assert.equal(dict.match('ALCOHOL, ETHYL', heading), null, heading);
 });
 
 test('new allergens match only as IgE', () => {
@@ -766,6 +784,8 @@ test('vitamins, metals and clotting: look-alikes have codes of their own', () =>
   differ('manganese-serum', 'manganese-blood');
   differ('protein-s-activity', 'protein-s-antigen-free', 'protein-c-activity');
   differ('kappa-light-chain-free', 'lambda-light-chain-free');
+  differ('cobalt-serum', 'cobalt-blood');
+  differ('c1-esterase-inhibitor-protein', 'c1-esterase-inhibitor-functional');
   differ('troponin-i-hs', 'troponin-t-hs');
 });
 
@@ -803,6 +823,7 @@ test('hormones, cancer markers, stool and saliva: look-alikes have codes of thei
   differ('ca-15-3', 'ca-27-29', 'ca-19-9', 'ca-125', 'calcium');
   differ('il-6', 'tnf-alpha');
   differ('h-pylori-antigen-stool', 'h-pylori-breath-test');
+  differ('alpha-1-antitrypsin-stool', 'alpha-1-antitrypsin');
   differ('urine-albumin', 'urine-albumin-creatinine-ratio', 'urine-protein-creatinine-ratio');
 });
 
@@ -810,6 +831,12 @@ test('cortisol and alpha-1 antitrypsin without a specimen are the blood tests', 
   const dict = createDictionary(load());
   assert.equal(dict.match('CORTISOL, TOTAL')?.id, 'cortisol-total');
   assert.equal(dict.match('ALPHA-1-ANTITRYPSIN, QUANT')?.id, 'alpha-1-antitrypsin');
+});
+
+test('stool tests match under the titles of their own orders', () => {
+  const dict = createDictionary(load());
+  assert.equal(dict.match('ALPHA-1-ANTITRYPSIN, FECES', 'ALPHA-1-ANTITRYPSIN, RANDOM FECES')?.id, 'alpha-1-antitrypsin-stool');
+  assert.equal(dict.match('LACTOFERRIN, QN, STOOL', 'LACTOFERRIN, QUANTITATIVE, STOOL')?.id, 'lactoferrin-stool');
 });
 
 test('a urinalysis dipstick protein stays the dipstick; the amount in mg/dL is its own test', () => {
