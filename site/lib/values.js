@@ -24,6 +24,8 @@ const UNIT_MAP = {
   // Viral loads: copies or international units per mL, and their logarithms. RU/mL is relative units, as PLA2R is reported.
   'copies/ml': '{copies}/mL', 'log copies/ml': '{Log_copies}/mL', 'log10 copies/ml': '{Log_copies}/mL',
   'log iu/ml': '{Log_IU}/mL', 'log10 iu/ml': '{Log_IU}/mL', 'ru/ml': '{RU}/mL',
+  // G6PD: units per gram of hemoglobin, printed "Hb" or "Hgb".
+  'u/g hb': 'U/g{Hb}', 'u/g hgb': 'U/g{Hb}',
 };
 
 export const UCUM_UNITS = new Set(Object.values(UNIT_MAP));
@@ -44,7 +46,7 @@ const PRINTED_UNITS = {
   s: 'sec', 'ng/mL{RBCs}': 'ng/mL RBC', '/100{WBCs}': '/100 WBC', 'mg/L{FEU}': 'mg/L FEU', 'ug/mL{FEU}': 'mcg/mL FEU', 'ng/mL{FEU}': 'ng/mL FEU', 'ng/mL{DDU}': 'ng/mL DDU',
   "[arb'U]/mL": 'AU/mL', "[arb'U]": 'units', "[GPL'U]/mL": 'GPL-U/mL', "[MPL'U]/mL": 'MPL-U/mL', "[APL'U]/mL": 'APL-U/mL',
   '{AI}': 'AI', '{index}': 'index', '{titer}': 'titer',
-  '{RU}/mL': 'RU/mL', '{copies}/mL': 'copies/mL', '{Log_copies}/mL': 'log copies/mL', '{Log_IU}/mL': 'log IU/mL',
+  '{RU}/mL': 'RU/mL', 'U/g{Hb}': 'U/g Hb', '{copies}/mL': 'copies/mL', '{Log_copies}/mL': 'log copies/mL', '{Log_IU}/mL': 'log IU/mL',
 };
 
 /** @param {string} unit of a row @returns {string} for the member to compare with the PDF, never for the card */

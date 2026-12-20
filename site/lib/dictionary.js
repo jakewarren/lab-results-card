@@ -9,7 +9,7 @@ export function normalizeName(text) {
 
 /** Normalized, with one spelling for the red cell tests: "RBC MAGNESIUM" and "Magnesium, red blood cell" become "MAGNESIUM RBC". */
 const redCells = (text) => normalizeName(text).replace(/\bRED BLOOD CELLS?\b/g, 'RBC')
-  .replace(/\b(MAGNESIUM|FOLATE) RBC\b|\bRBC (MAGNESIUM|FOLATE)\b/g, '$1$2 RBC');
+  .replace(/\b(MAGNESIUM|FOLATE|ZINC|SELENIUM|POTASSIUM) RBC\b|\bRBC (MAGNESIUM|FOLATE|ZINC|SELENIUM|POTASSIUM)\b/g, '$1$2 RBC');
 
 /** @param {{tests: DictEntry[]}} data */
 export function createDictionary(data) {

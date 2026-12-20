@@ -395,6 +395,134 @@ const QUEST_TESTS = {
     ['14-3-3 ETA PROTEIN', '', 'ng/mL', '75880-5'],
     ['14-3-3 ETA', '', 'ng/mL', '75880-5'],
   ],
+  'Vitamins, minerals and metals': [
+    ['VITAMIN K', '', 'ng/mL', '9622-2'],
+    ['VITAMIN K1', '', 'ng/mL', '9622-2'],
+    ['VITAMIN B2 (RIBOFLAVIN)', '', 'nmol/L', '49038-3'],
+    ['VITAMIN B2', '', 'nmol/L', '49038-3'],
+    ['RIBOFLAVIN', '', 'nmol/L', '49038-3'],
+    ['VITAMIN B2 (RIBOFLAVIN)', '', 'mcg/L', '2924-9'],
+    ['VITAMIN B2 (RIBOFLAVIN)', '', 'ng/mL', '2924-9'],
+    ['VITAMIN B5 (PANTOTHENIC ACID)', '', 'mcg/L', '2722-7'],
+    ['VITAMIN B5', '', 'mcg/L', '2722-7'],
+    ['PANTOTHENIC ACID', '', 'mcg/L', '2722-7'],
+    ['VITAMIN B5 (PANTOTHENIC ACID)', '', 'ng/mL', '2722-7'],
+    ['VITAMIN B5 (PANTOTHENIC ACID)', '', 'mcg/mL', '2722-7'],
+    ['VITAMIN B1 (THIAMINE), PLASMA/SERUM, LC/MS/MS', '', 'nmol/L', '20468-5'],
+    ['VITAMIN B1 (THIAMINE), PLASMA/SERUM', '', 'nmol/L', '20468-5'],
+    ['VITAMIN B1, PLASMA', '', 'nmol/L', '20468-5'],
+    ['CAROTENE', '', 'mcg/dL', '2053-7'],
+    ['CAROTENE, TOTAL', '', 'mcg/dL', '2053-7'],
+    ['MANGANESE, SERUM', '', 'mcg/L', '5683-8'],
+    ['MANGANESE, SERUM/PLASMA', '', 'mcg/L', '5683-8'],
+    ['MANGANESE, SERUM', '', 'ng/mL', '5683-8'],
+    ['MANGANESE, BLOOD', '', 'mcg/L', '5681-2'],
+    ['MANGANESE, WHOLE BLOOD', '', 'mcg/L', '5681-2'],
+    ['MANGANESE, BLOOD', '', 'ng/mL', '5681-2'],
+    ['COBALT, BLOOD', '', 'mcg/L', '5625-9'],
+    ['COBALT, WHOLE BLOOD', '', 'mcg/L', '5625-9'],
+    ['COBALT, BLOOD', '', 'ng/mL', '5625-9'],
+    ['ZINC, RBC', '', 'mcg/mL', '5761-2'],
+    ['RBC ZINC', '', 'mcg/mL', '5761-2'],
+    ['ZINC, RED BLOOD CELLS', '', 'mcg/mL', '5761-2'],
+    ['ZINC, RBC', '', 'mcg/dL', '5761-2'],
+    ['ZINC, RBC', '', 'mcg/L', '5761-2'],
+    ['SELENIUM, RBC', '', 'mcg/L', '5723-2'],
+    ['RBC SELENIUM', '', 'mcg/L', '5723-2'],
+    ['SELENIUM, RED BLOOD CELLS', '', 'mcg/L', '5723-2'],
+    ['SELENIUM, RBC', '', 'ng/mL', '5723-2'],
+    ['POTASSIUM, RBC', '', 'mmol/L', '2824-1'],
+    ['RBC POTASSIUM', '', 'mmol/L', '2824-1'],
+    ['POTASSIUM, RED BLOOD CELLS', '', 'mmol/L', '2824-1'],
+    ['MOLYBDENUM, BLOOD', '', 'mcg/L', '5696-0'],
+    ['MOLYBDENUM, WHOLE BLOOD', '', 'mcg/L', '5696-0'],
+    ['MOLYBDENUM, BLOOD', '', 'ng/mL', '5696-0'],
+    ['NICKEL, SERUM/PLASMA', '', 'mcg/L', '5702-6'],
+    ['NICKEL, SERUM', '', 'mcg/L', '5702-6'],
+    ['NICKEL, SERUM/PLASMA', '', 'ng/mL', '5702-6'],
+    ['CADMIUM, BLOOD', '', 'mcg/L', '5609-3'],
+    ['CADMIUM, WHOLE BLOOD', '', 'mcg/L', '5609-3'],
+    ['CADMIUM, BLOOD', '', 'ng/mL', '5609-3'],
+    ['THALLIUM, BLOOD', '', 'mcg/L', '5743-0'],
+    ['THALLIUM, WHOLE BLOOD', '', 'mcg/L', '5743-0'],
+    ['THALLIUM, BLOOD', '', 'ng/mL', '5743-0'],
+  ],
+  'Heart, blood and clotting': [
+    ['TROPONIN I, HIGH SENSITIVITY', '', 'ng/L', '89579-7'],
+    ['TROPONIN I HS', '', 'ng/L', '89579-7'],
+    ['HIGH SENSITIVITY TROPONIN I', '', 'ng/L', '89579-7'],
+    ['HS TROPONIN I', '', 'ng/L', '89579-7'],
+    ['CK-MB (CK-2)', '', 'ng/mL', '13969-1'],
+    ['CK-MB', '', 'ng/mL', '13969-1'],
+    ['CKMB', '', 'ng/mL', '13969-1'],
+    ['CK-2', '', 'ng/mL', '13969-1'],
+    ['MYOGLOBIN, SERUM', '', 'ng/mL', '2639-3'],
+    ['SERUM MYOGLOBIN', '', 'ng/mL', '2639-3'],
+    ['GALECTIN-3', '', 'ng/mL', '83099-2'],
+    ['GALECTIN-3, SERUM', '', 'ng/mL', '83099-2'],
+    ['SDLDL', '', 'mg/dL', '90364-1'],
+    ['SMALL DENSE LDL', '', 'mg/dL', '90364-1'],
+    ['SMALL DENSE LDL-C', '', 'mg/dL', '90364-1'],
+    ['SDLDL-C', '', 'mg/dL', '90364-1'],
+    ['SMALL DENSE LDL CHOLESTEROL', '', 'mg/dL', '90364-1'],
+    ['NONESTERIFIED FATTY ACIDS (FREE FATTY ACIDS)', '', 'mmol/L', '15066-4'],
+    ['NONESTERIFIED FATTY ACIDS', '', 'mmol/L', '15066-4'],
+    ['FREE FATTY ACIDS', '', 'mmol/L', '15066-4'],
+    ['NEFA', '', 'mmol/L', '15066-4'],
+    ['FATTY ACIDS, FREE', '', 'mmol/L', '15066-4'],
+    ['HAPTOGLOBIN', '', 'mg/dL', '4542-7'],
+    ['ERYTHROPOIETIN', '', 'mIU/mL', '15061-5'],
+    ['EPO', '', 'mIU/mL', '15061-5'],
+    ['GLUCOSE-6-PHOSPHATE DEHYDROGENASE, QUANTITATIVE', '', 'U/g Hb', '32546-4'],
+    ['G6PD, QUANTITATIVE', '', 'U/g Hb', '32546-4'],
+    ['G6PD QUANT', '', 'U/g Hb', '32546-4'],
+    ['HEMOGLOBIN A2, QUANTITATIVE', '', '%', '4551-8'],
+    ['HEMOGLOBIN A2', '', '%', '4551-8'],
+    ['HGB A2', '', '%', '4551-8'],
+    ['HGB A2, QUANTITATIVE', '', '%', '4551-8'],
+    ['ANTITHROMBIN III ACTIVITY', '', '%', '27811-9'],
+    ['ANTITHROMBIN ACTIVITY', '', '%', '27811-9'],
+    ['PROTEIN C ACTIVITY', '', '%', '27819-2'],
+    ['PROTEIN C FUNCTIONAL', '', '%', '27819-2'],
+    ['PROTEIN C, CLOTTING', '', '%', '27819-2'],
+    ['PROTEIN S ACTIVITY', '', '%', '27822-6'],
+    ['PROTEIN S, FUNCTIONAL', '', '%', '27822-6'],
+    ['PROTEIN S ANTIGEN, FREE', '', '%', '27821-8'],
+    ['PROTEIN S FREE ANTIGEN', '', '%', '27821-8'],
+    ['FREE PROTEIN S ANTIGEN', '', '%', '27821-8'],
+    ['PROTEIN S, FREE', '', '%', '27821-8'],
+    ['ACTIVATED PROTEIN C-RESISTANCE', '', '', '13590-5'],
+    ['APC RESISTANCE', '', '', '13590-5'],
+    ['APC-R', '', '', '13590-5'],
+    ['APCR', '', '', '13590-5'],
+    ['FACTOR VIII ACTIVITY, CLOTTING', '', '%', '3209-4'],
+    ['FACTOR VIII ACTIVITY', '', '%', '3209-4'],
+    ['VON WILLEBRAND FACTOR ANTIGEN', '', '%', '27816-8'],
+    ['VWF ANTIGEN', '', '%', '27816-8'],
+    ['VON WILLEBRAND FACTOR AG', '', '%', '27816-8'],
+    ['RISTOCETIN COFACTOR', '', '%', '6014-5'],
+    ['VWF RISTOCETIN COFACTOR', '', '%', '6014-5'],
+    ['RCOF', '', '%', '6014-5'],
+    ['THROMBIN CLOTTING TIME', '', 'sec', '3243-3'],
+    ['THROMBIN TIME', '', 'sec', '3243-3'],
+    ['TCT', '', 'sec', '3243-3'],
+    ['BETA-2-MICROGLOBULIN, SERUM', '', 'mg/L', '1952-1'],
+    ['B2M, SERUM', '', 'mg/L', '1952-1'],
+    ['KAPPA LIGHT CHAIN, FREE, SERUM', '', 'mg/L', '36916-5'],
+    ['KAPPA FREE LIGHT CHAINS', '', 'mg/L', '36916-5'],
+    ['KAPPA FREE LIGHT CHAIN', '', 'mg/L', '36916-5'],
+    ['FREE KAPPA LIGHT CHAINS', '', 'mg/L', '36916-5'],
+    ['LAMBDA LIGHT CHAIN, FREE, SERUM', '', 'mg/L', '33944-0'],
+    ['LAMBDA FREE LIGHT CHAINS', '', 'mg/L', '33944-0'],
+    ['LAMBDA FREE LIGHT CHAIN', '', 'mg/L', '33944-0'],
+    ['FREE LAMBDA LIGHT CHAINS', '', 'mg/L', '33944-0'],
+    ['COMPLEMENT, TOTAL (CH50)', '', 'U/mL', '4532-8'],
+    ['COMPLEMENT TOTAL', '', 'U/mL', '4532-8'],
+    ['CH50', '', 'U/mL', '4532-8'],
+    ['TOTAL COMPLEMENT', '', 'U/mL', '4532-8'],
+    ['C1 ESTERASE INHIBITOR, PROTEIN', '', 'mg/dL', '4477-6'],
+    ['C1 INHIBITOR PROTEIN', '', 'mg/dL', '4477-6'],
+  ],
 };
 
 /** The entries exist and no two share a code: look-alikes keep codes of their own. */
@@ -455,6 +583,26 @@ test('infections: look-alikes have codes of their own', () => {
   differ('toxoplasma-igg-antibody', 'toxoplasma-igm-antibody');
   differ('mycoplasma-pneumoniae-igg-antibody', 'mycoplasma-pneumoniae-igm-antibody');
   differ('west-nile-virus-igg-antibody', 'west-nile-virus-igm-antibody');
+});
+
+test('vitamins, metals and clotting: look-alikes have codes of their own', () => {
+  differ('manganese-serum', 'manganese-blood');
+  differ('protein-s-activity', 'protein-s-antigen-free', 'protein-c-activity');
+  differ('kappa-light-chain-free', 'lambda-light-chain-free');
+  differ('troponin-i-hs', 'troponin-t-hs');
+});
+
+test('zinc, selenium and potassium under their own red cell heading are the red cell tests', () => {
+  const dict = createDictionary(load());
+  for (const n of ['ZINC', 'SELENIUM', 'POTASSIUM']) {
+    const id = n.toLowerCase();
+    for (const [name, heading] of [[`${n}, RBC`, ''], [n, `${n}, RBC`], [`RBC ${n}`, ''], [n, `${n}, RED BLOOD CELL`]]) {
+      assert.equal(dict.match(name, heading)?.id, `${id}-rbc`, `${name} under "${heading}"`);
+    }
+    assert.equal(dict.match(n)?.id, id);
+    assert.equal(dict.match(n, 'CBC (INCLUDES DIFF/PLT) RBC')?.id, id, 'a heading that only says RBC');
+    differ(id, `${id}-rbc`);
+  }
 });
 
 test('a viral load in words keeps its code', () => {
