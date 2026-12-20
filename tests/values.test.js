@@ -35,6 +35,13 @@ test('parseValueCell: text values', () => {
   assert.equal(t.flag, 'H');
 });
 
+test('parseValueCell: a limit with "NOT DETECTED" behind it is one result in words', () => {
+  for (const t of ['<20 NOT DETECTED', '<1.30 Not Detected', '<20 DETECTED']) assert.deepEqual(pv(t), { value: { kind: 'text', text: t }, flag: null, unit: '' }, t);
+  assert.deepEqual(pv('<20 DETECTED A'), { value: { kind: 'text', text: '<20 DETECTED' }, flag: 'A', unit: '' });
+  assert.deepEqual(pv('<20 copies/mL'), { value: { kind: 'censored', comparator: '<', number: 20, text: '<20' }, flag: null, unit: '{copies}/mL' });
+  assert.equal(pv('35 DETECTED').value.number, 35);
+});
+
 test('parseValueCell: not values', () => {
   for (const s of ['SEE NOTE:', '65-99 mg/dL', '05/06/2025', '', 'H', '(calc)', '0-5', '65-99', 'NON-', '-', 'A-1']) {
     assert.equal(pv(s), null, s);
@@ -82,7 +89,7 @@ test('normalizeUnit', () => {
     'mL/min/1.73m2': 'mL/min/{1.73_m2}', 'Thousand/uL': '10*3/uL', 'Million/uL': '10*6/uL',
     'MM/HOUR': 'mm/h', '/HPF': '/[HPF]', 'mmol/L': 'mmol/L', weird: 'weird',
     'mIU/mL': 'm[IU]/mL', 'mcg/L': 'ug/L', '% by wt': '%', Angstrom: 'Ao',
-    'mcg/mL': 'ug/mL', 'kU/L': 'kU/L', 'U/mL': 'U/mL', 'AU/mL': "[arb'U]/mL", UNITS: "[arb'U]", 'GPL-U/mL': "[GPL'U]/mL", AI: '{AI}', index: '{index}',
+    'mcg/mL': 'ug/mL', 'kU/L': 'kU/L', 'U/mL': 'U/mL', 'AU/mL': "[arb'U]/mL", UNITS: "[arb'U]", U: "[arb'U]", 'GPL-U/mL': "[GPL'U]/mL", AI: '{AI}', index: '{index}',
     'x10E3/uL': '10*3/uL', 'K/uL': '10*3/uL', 'x10E6/uL': '10*6/uL', 'M/uL': '10*6/uL',
     'NEG AI': '{AI}', NEG: '', uM: 'umol/L', 'nmol/min/mL': 'nmol/min/mL', 'mOsm/kg': 'mosm/kg', 'mcg/g creat': 'ug/g{creat}', '% baseline': '%',
     sec: 's', seconds: 's', 'ng/L': 'ng/L', 'ng/mL/h': 'ng/mL/h', 'ng/mL/hr': 'ng/mL/h', 'ng/mL RBC': 'ng/mL{RBCs}', '/100 WBC': '/100{WBCs}',
@@ -153,5 +160,9 @@ test('unitText: every unit as labs print it', () => {
   }
   assert.deepEqual(['m[IU]/L', '10*3/uL', 'mg/dL', '', 'widgets/hr'].map(unitText), ['mIU/L', 'Thousand/uL', 'mg/dL', '', 'widgets/hr']);
   assert.equal(unitText('{RU}/mL'), 'RU/mL');
+  // "U" and "units" are one unit, shown as the line has it.
+  assert.equal(unitText("[arb'U]", 'F-ACTIN ANTIBODY (IGG)  <20  <20 U'), 'U');
+  for (const printed of [undefined, '', 'ANTI-CCP  <16  <20 UNITS', 'U1 RNP ANTIBODY  <20  <20 units']) assert.equal(unitText("[arb'U]", printed), 'units', printed);
+  assert.equal(unitText('mg/dL', 'VITAMIN U  5 mg/dL'), 'mg/dL');
   assert.deepEqual(['__proto__', 'constructor'].map(unitText), ['__proto__', 'constructor']);
 });

@@ -297,6 +297,8 @@ const QUEST_TESTS = {
     ['HEPATITIS C VIRAL RNA, QUANTITATIVE, REAL-TIME PCR', '', 'IU/mL', '11011-4'],
     ['HEPATITIS C VIRUS RNA, QUANTITATIVE', '', 'IU/mL', '11011-4'],
     ['HCV RNA, QUANTITATIVE', '', 'IU/mL', '11011-4'],
+    ['HCV RNA, QUANTITATIVE REAL TIME PCR', '', 'IU/mL', '11011-4'],
+    ['HCV RNA, QUANTITATIVE REAL TIME PCR', '', 'Log IU/mL', '38180-6'],
     ['HEPATITIS C VIRAL RNA, QUANTITATIVE, REAL-TIME PCR', '', 'log IU/mL', '38180-6'],
     ['HIV-1 RNA, QUANTITATIVE, REAL-TIME PCR', '', 'copies/mL', '20447-9'],
     ['HIV-1 RNA, QUANTITATIVE', '', 'copies/mL', '20447-9'],
@@ -387,6 +389,7 @@ const QUEST_TESTS = {
     ['DSDNA ANTIBODY', '', 'IU/mL', '5130-0'],
     ['DOUBLE STRANDED DNA ANTIBODY', '', 'IU/mL', '5130-0'],
     ['ACTIN (SMOOTH MUSCLE) ANTIBODY (IGG)', '', 'Units', '44706-0'],
+    ['ACTIN (SMOOTH MUSCLE) ANTIBODY (IGG)', '', 'U', '44706-0'],
     ['ACTIN (SMOOTH MUSCLE) ANTIBODY', '', 'Units', '44706-0'],
     ['F-ACTIN ANTIBODY (IGG)', '', 'Units', '44706-0'],
     ['MITOCHONDRIA M2 ANTIBODY (IGG), EIA', '', 'Units', '14251-3'],
@@ -631,6 +634,7 @@ const QUEST_TESTS = {
     ['TNF-ALPHA', '', 'pg/mL', '3074-2'],
     ['TNF ALPHA, HIGHLY SENSITIVE', '', 'pg/mL', '3074-2'],
     ['TRYPTASE', '', 'mcg/L', '21582-2'],
+    ['TRYPTASE', '', 'ng/mL', '21582-2'],
     ['PROCALCITONIN', '', 'ng/mL', '33959-8'],
     ['ANGIOTENSIN CONVERTING ENZYME', '', 'U/L', '2742-5'],
     ['ANGIOTENSIN-1-CONVERTING ENZYME', '', 'U/L', '2742-5'],
@@ -668,6 +672,7 @@ const QUEST_TESTS = {
     ['TOTAL PROTEIN, RANDOM URINE', '', 'mg/dL', '2888-6'],
     ['PROTEIN/CREATININE RATIO, RANDOM URINE', '', 'mg/g creat', '2890-2'],
     ['PROTEIN/CREATININE RATIO, URINE', '', 'mg/g creat', '2890-2'],
+    ['PROTEIN/CREATININE RATIO', 'PROTEIN, TOTAL, RANDOM URINE WITH CREATININE', 'mg/g creat', '2890-2'],
     ['CALPROTECTIN, STOOL', '', 'mcg/g', '38445-3'],
     ['CALPROTECTIN, FECAL', '', 'mcg/g', '38445-3'],
     ['FECAL CALPROTECTIN', '', 'mcg/g', '38445-3'],
@@ -765,6 +770,13 @@ test('new allergens match only as IgE', () => {
   assert.equal(dict.match('YEAST', 'URINALYSIS, COMPLETE').id, 'urine-yeast');
 });
 
+test('every allergen matches only as IgE', () => {
+  const entries = load().tests.filter((e) => 'kU/L' in e.codes && [e.name, ...e.aliases].some((n) => /\bige\b/i.test(n)));
+  assert.ok(entries.length > 100);
+  // Total IgE has the same unit, and is no allergen.
+  assert.deepEqual(entries.filter((e) => e.context !== 'IGE').map((e) => e.id), ['immunoglobulin-e']);
+});
+
 test('the class of an allergy result is not a test', () => {
   const dict = createDictionary(load());
   for (const heading of ['', 'BARLEY (F6) IGE', 'ALLERGEN SPECIFIC IGE PANEL']) assert.equal(dict.match('CLASS', heading), null);
@@ -837,6 +849,12 @@ test('stool tests match under the titles of their own orders', () => {
   const dict = createDictionary(load());
   assert.equal(dict.match('ALPHA-1-ANTITRYPSIN, FECES', 'ALPHA-1-ANTITRYPSIN, RANDOM FECES')?.id, 'alpha-1-antitrypsin-stool');
   assert.equal(dict.match('LACTOFERRIN, QN, STOOL', 'LACTOFERRIN, QUANTITATIVE, STOOL')?.id, 'lactoferrin-stool');
+});
+
+test('a protein/creatinine ratio that does not say urine matches only under a urine heading', () => {
+  const dict = createDictionary(load());
+  for (const heading of ['', 'COMPREHENSIVE METABOLIC PANEL', 'PROTEIN, TOTAL, PLEURAL FLUID']) assert.equal(dict.match('PROTEIN/CREATININE RATIO', heading), null, heading);
+  assert.equal(dict.match('PROTEIN/CREATININE RATIO, RANDOM URINE', 'CHEMISTRY')?.id, 'urine-protein-creatinine-ratio');
 });
 
 test('a urinalysis dipstick protein stays the dipstick; the amount in mg/dL is its own test', () => {

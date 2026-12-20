@@ -691,7 +691,7 @@ test('lab codes, flags, units and labelled cells are not possible values', () =>
     [[40, 'GLUCOSE'], [150, 'X7'], [200, '115'], [240, 'High'], [270, 'mg/dL'], [300, 'Final'], [350, '65-99'], [480, '01']],
     [[40, 'ANTI-CCP'], [150, 'X7'], [200, '88'], [270, 'U'], [300, 'Final'], [350, '<20'], [480, '01']]);
   assert.deepEqual(checks(labelled), [['glucose', '115', false], [null, '88', false]]);
-  assert.deepEqual(labelled.map((r) => [r.unit, r.range.high, r.flag]), [['mg/dL', 99, 'H'], ['U', 20, null]]);
+  assert.deepEqual(labelled.map((r) => [r.unit, r.range.high, r.flag]), [['mg/dL', 99, 'H'], ["[arb'U]", 20, null]]);
   assert.deepEqual(checks(find(HEADER, [[40, 'GLUCOSE'], [180, '*'], [200, '88'], [330, '65-99 mg/dL']])), [['glucose', '88', false]]);
   // With nothing else to read, the code may be all that was printed.
   assert.deepEqual(checks(find(HEADER, [[40, 'GLUCOSE'], [200, '01'], [330, '65-99 mg/dL']])), [['glucose', '01', true]]);
@@ -896,6 +896,16 @@ test('a level that may be free or total is listed without a code', () => {
   }
 });
 
+test('a lone "U" is the unit of an antibody, and makes no other result sure', () => {
+  const read = (name, ...cells) => {
+    const [row] = findResults([HEADER, [[40, name], ...cells]].map((c, i) => L(100 + 12 * i, c)), realDict);
+    return [row.value?.text, row.unit, codeFor(row.entry, row.unit, row.value)];
+  };
+  const name = 'ACTIN (SMOOTH MUSCLE) ANTIBODY (IGG)';
+  for (const cells of [[[200, '<20'], [330, '<20 U']], [[200, '<20 U'], [330, '<20']], [[200, '<20'], [260, 'U'], [330, '<20']]]) assert.deepEqual(read(name, ...cells), ['<20', "[arb'U]", '44706-0']);
+  for (const cells of [[[200, '88 U'], [330, '65-99 mg/dL']], [[200, '88'], [260, 'U'], [330, '65-99 mg/dL']]]) assert.deepEqual(read('GLUCOSE', ...cells), ['88', "[arb'U]", undefined]);
+});
+
 test("a culture's specimen ends with its block", () => {
   const found = (...lines) => findResults([HEADER, ...lines].map((cells, i) => L(100 + 12 * i, cells)), realDict).filter((r) => r.value).map((r) => [r.entry?.id ?? null, ...r.issues]);
   const tests = { tsh: ['2.1', '0.40-4.50 mIU/L'], glucose: ['88', '65-99 mg/dL'], lithium: ['0.7', '0.6-1.2 mmol/L'] };
@@ -959,6 +969,11 @@ test('a viral load and its logarithm have codes of their own, also with their un
     }
     assert.deepEqual(coded(HEADER, ...load('NOT DETECTED', `NOT DETECTED ${unit}`), ...load('NOT DETECTED', `NOT DETECTED Log ${unit}`)), [['NOT DETECTED', amount], ['NOT DETECTED', log]], name);
     assert.deepEqual(coded(HEADER, ...load('NOT DETECTED', 'NOT DETECTED')), [['NOT DETECTED', amount]], name);
+    // "<20" alone would be detected below the limit.
+    for (const text of ['NOT DETECTED', 'DETECTED']) {
+      assert.deepEqual(coded(HEADER, ...load(`<20 ${text}`, `NOT DETECTED ${unit}`), ...load(`<1.30 ${text}`, `NOT DETECTED Log ${unit}`)), [[`<20 ${text}`, amount], [`<1.30 ${text}`, log]], name);
+    }
+    assert.deepEqual(coded(HEADER, ...load('<1.30 NOT DETECTED', 'NOT DETECTED')), [['<1.30 NOT DETECTED', null]], name);
     // Without a unit, or with one that isn't known, a number may be either.
     for (const range of ['NOT DETECTED', 'NOT DETECTED Log kcps/mL']) assert.deepEqual(coded(HEADER, ...load('6.10', range)), [['6.10', null]], `${name} ${range}`);
     assert.deepEqual(coded(HEADER, [[40, name], [200, '6.10']]), [['6.10', null]], name);
