@@ -364,7 +364,7 @@
 {"id":"achr-binding-antibody","name":"Acetylcholine receptor binding antibody","category":"Autoimmunity","codes":{"nmol/L":"11034-6"},"aliases":["ACETYLCHOLINE RECEPTOR BINDING ANTIBODY","ACHR BINDING ANTIBODY","ACETYLCHOLINE RECEPTOR (ACHR) BINDING ANTIBODY"]},
 {"id":"aqp4-antibody","name":"Aquaporin-4 (AQP4) antibody","category":"Autoimmunity","codes":{"U/mL":"68548-7"},"aliases":["AQUAPORIN-4 (AQP4) ANTIBODY (NMO-IGG), ELISA","AQUAPORIN-4 ANTIBODY (NMO-IGG), ELISA","AQP4 ANTIBODY (NMO-IGG), ELISA","AQP4 ANTIBODY, ELISA"]},
 {"id":"hmgcr-antibody","name":"HMG-CoA reductase (HMGCR) IgG antibody","category":"Autoimmunity","codes":{"[arb'U]":"93493-5"},"aliases":["HMGCR ANTIBODY (IGG)","3-HYDROXY-3-METHYLGLUTARYL-COENZYME A REDUCTASE (HMGCR) ANTIBODY (IGG)","HMGCR ANTIBODY"]},
-{"id":"pla2r-antibody","name":"Phospholipase A2 receptor (PLA2R) antibody","category":"Autoimmunity","codes":{"[arb'U]/mL":"73737-9"},"aliases":["PHOSPHOLIPASE A2 RECEPTOR (PLA2R) ANTIBODY, ELISA","PHOSPHOLIPASE A2 RECEPTOR ANTIBODY, ELISA","PLA2R ANTIBODY, ELISA"]},
+{"id":"pla2r-antibody","name":"Phospholipase A2 receptor (PLA2R) antibody","category":"Autoimmunity","codes":{"{RU}/mL":"73737-9"},"aliases":["PHOSPHOLIPASE A2 RECEPTOR (PLA2R) ANTIBODY, ELISA","PHOSPHOLIPASE A2 RECEPTOR ANTIBODY, ELISA","PLA2R ANTIBODY, ELISA"]},
 {"id":"14-3-3-eta-protein","name":"14-3-3 eta protein","category":"Autoimmunity","codes":{"ng/mL":"75880-5"},"aliases":["14-3-3 ETA PROTEIN","14-3-3 ETA"]},
 
 {"id":"urine-albumin","name":"Urine albumin","category":"Urine","codes":{"mg/dL":"14957-5"},"aliases":["ALBUMIN, URINE","Albumin (Microalbumin - Urine)"]},
