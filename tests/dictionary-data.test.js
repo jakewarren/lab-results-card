@@ -470,3 +470,10 @@ test('albumin by electrophoresis has its own code', () => {
   assert.deepEqual(dict.match('ALBUMIN', 'COMPREHENSIVE METABOLIC PANEL').codes, { 'g/dL': '1751-7' });
   assert.equal(dict.match('ALBUMIN', 'PROTEIN ELECTROPHORESIS, RANDOM URINE'), null);
 });
+
+test('HLA-B27 and the short name of the sedimentation rate', () => {
+  const dict = createDictionary(load());
+  for (const n of ['HLA-B27 ANTIGEN', 'HLA-B27 Antigen', 'HLA-B27']) assert.deepEqual(dict.match(n)?.codes, { '': '4821-5' }, n);
+  assert.equal(dict.match('ESR')?.id, 'sedimentation-rate');
+  assert.ok(Object.hasOwn(dict.match('ESR').codes, normalizeUnit('mm/hr')));
+});

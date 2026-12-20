@@ -9,7 +9,7 @@ const UNIT_MAP = {
   'mg/dl': 'mg/dL', 'mcg/dl': 'ug/dL', 'ug/dl': 'ug/dL', 'iu/ml': '[IU]/mL', 'uiu/ml': 'u[IU]/mL', 'miu/l': 'm[IU]/L',
   'ml/min/1.73m2': 'mL/min/{1.73_m2}', 'thousand/ul': '10*3/uL', 'million/ul': '10*6/uL',
   'x10e3/ul': '10*3/uL', 'k/ul': '10*3/uL', 'x10e6/ul': '10*6/uL', 'm/ul': '10*6/uL',
-  'mm/hour': 'mm/h', '/hpf': '/[HPF]', 'mmol/l': 'mmol/L', 'pg/ml': 'pg/mL', 'ng/dl': 'ng/dL',
+  'mm/hour': 'mm/h', 'mm/hr': 'mm/h', '/hpf': '/[HPF]', 'mmol/l': 'mmol/L', 'pg/ml': 'pg/mL', 'ng/dl': 'ng/dL',
   'ng/ml': 'ng/mL', 'ug/l': 'ug/L', 'mg/l': 'mg/L', 'g/dl': 'g/dL', 'u/l': 'U/L', 'iu/l': '[IU]/L',
   'meq/l': 'meq/L', 'umol/l': 'umol/L', 'fl': 'fL', 'pg': 'pg', 'cells/ul': '/uL', '/lpf': '/[LPF]',
   'nmol/l': 'nmol/L', 'mg/g': 'mg/g', '%': '%', 'miu/ml': 'm[IU]/mL', 'mcg/l': 'ug/L', '% by wt': '%',

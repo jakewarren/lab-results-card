@@ -216,7 +216,7 @@
 
 {"id":"hs-crp","name":"C-reactive protein, high sensitivity","category":"Inflammation & immunity","codes":{"mg/L":"30522-7"},"aliases":["HS CRP","High-Sensitivity C-Reactive Protein (hs-CRP)"]},
 {"id":"crp","name":"C-reactive protein","category":"Inflammation & immunity","codes":{"mg/L":"1988-5","mg/dL":"1988-5"},"aliases":[]},
-{"id":"sedimentation-rate","name":"Sedimentation rate","category":"Inflammation & immunity","codes":{"mm/h":"4537-7"},"aliases":["SED RATE BY MODIFIED WESTERGREN","Erythrocyte Sedimentation Rate (ESR)"]},
+{"id":"sedimentation-rate","name":"Sedimentation rate","category":"Inflammation & immunity","codes":{"mm/h":"4537-7"},"aliases":["SED RATE BY MODIFIED WESTERGREN","Erythrocyte Sedimentation Rate (ESR)","ESR"]},
 {"id":"complement-c3","name":"Complement C3","category":"Inflammation & immunity","codes":{"mg/dL":"4485-9"},"aliases":["COMPLEMENT COMPONENT C3C"]},
 {"id":"complement-c4","name":"Complement C4","category":"Inflammation & immunity","codes":{"mg/dL":"4498-2"},"aliases":["COMPLEMENT COMPONENT C4C"]},
 {"id":"complement-c4a","name":"Complement C4a","category":"Inflammation & immunity","codes":{"ng/mL":"4501-3"},"aliases":["COMPLEMENT COMPONENT C4A, PLASMA","COMPLEMENT COMPONENT C4A"]},
@@ -290,6 +290,7 @@
 {"id":"ana-screen","name":"Antinuclear antibodies (ANA) screen","category":"Autoimmunity","codes":{"":"42254-3"},"aliases":["ANA SCREEN, IFA","ANTI-NUCLEAR ANTIBODIES"]},
 {"id":"ana-titer","name":"Antinuclear antibodies (ANA) titer","category":"Autoimmunity","codes":{"":"5048-4","{titer}":"5048-4"},"aliases":["ANA TITER","ANTINUCLEAR ANTIBODIES TITER"]},
 {"id":"ana-pattern","name":"Antinuclear antibodies (ANA) pattern","category":"Autoimmunity","codes":{"":"13068-2"},"aliases":["ANA PATTERN"]},
+{"id":"hla-b27","name":"HLA-B27","category":"Autoimmunity","codes":{"":"4821-5"},"aliases":["HLA-B27 ANTIGEN"]},
 {"id":"ttg-iga","name":"Tissue transglutaminase IgA antibody","category":"Autoimmunity","codes":{"U/mL":"31017-7"},"aliases":["TISSUE TRANSGLUTAMINASE AB, IGA","TISSUE TRANSGLUTAMINASE (IGA)"]},
 {"id":"ttg-igg","name":"Tissue transglutaminase IgG antibody","category":"Autoimmunity","codes":{"U/mL":"32998-7"},"aliases":["TISSUE TRANSGLUTAMINASE AB, IGG","TISSUE TRANSGLUTAMINASE (IGG)"]},
 {"id":"gliadin-iga","name":"Deamidated gliadin IgA antibody","category":"Autoimmunity","codes":{"U/mL":"63453-5"},"aliases":["GLIADIN (DEAMIDATED) AB (IGA)","DEAMIDATED GLIADIN (IGA)"]},

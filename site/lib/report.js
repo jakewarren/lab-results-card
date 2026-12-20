@@ -1,4 +1,5 @@
 import { normalizeName } from './dictionary.js';
+import { readGoalTables } from './instalab.js';
 import { buildLines } from './lines.js';
 import { findResults, isDateLine, isOtherTable, isSureResult, PANEL, readColumns, withoutPageNumber } from './results.js';
 import { hasCollected, hasTimezone, isDatedLike, parseCollected } from './values.js';
@@ -35,7 +36,8 @@ export function splitCopies(lines) {
     const own = lines.filter((l) => l.page === page);
     const found = findPatient(own);
     // "Continued from page 1" is on another page.
-    const isFirst = own.some((l) => /\bpage\W*1\b/i.test(l.text.replace(/\b(from|see|on)\s+page\W*1\b/gi, '')));
+    const isFirst = own.some((l) => /\bpage\W*1\b/i.test(l.text.replace(/\b(from|see|on)\s+page\W*1\b/gi, ''))
+      || (isNameFooter(l, found) && l.cells.some((c) => /^1 ?\/ ?\d+$/.test(c.text.trim()))));
     if (!copies.length || isFirst || comparePatients(patient, found).includes(false)) {
       copies.push(own);
       patient = found;
@@ -115,6 +117,14 @@ function nameUnderHeading(lines) {
   return '';
 }
 
+/** A name without a label, on the line above the birth date. */
+function nameAboveBirthDate(lines) {
+  const at = lines.findIndex((l) => /^\s*(DOB|Date of Birth|Birth ?Date)\b/i.test(l.text));
+  const { cells } = lines[at - 1] ?? { cells: [] };
+  const isName = cells.length === 1 && Math.abs(cells[0].x - lines[at].cells[0].x) <= NAME_SLACK && !CITY.test(cells[0].text.trim());
+  return isName ? startName(cells) : '';
+}
+
 /** "LAST, FIRST MIDDLE" or "First Middle Last". A suffix stays with the family name. */
 function splitName(name) {
   const suffix = name.match(SUFFIX)?.[1] ?? '';
@@ -125,7 +135,7 @@ function splitName(name) {
 
 /** @param {Line[]} lines of one page @returns {Patient|null} */
 function findPatient(lines) {
-  const name = lines.map((l) => labelledName(l.cells, /^\s*patient(?: name)?\s*:\s*/i)).find(Boolean) ?? nameUnderHeading(lines);
+  const name = lines.map((l) => labelledName(l.cells, /^\s*patient(?: name)?\s*:\s*/i)).find(Boolean) ?? (nameUnderHeading(lines) || nameAboveBirthDate(lines));
   const [, month, day, year] = lines.map((l) => l.text.match(/\b(?:DOB|Date of Birth|Birth ?Date)\s*:?\s*(\d{1,2})\/(\d{1,2})\/(\d{4})\b/i)).find(Boolean) ?? [];
   return name || year ? { ...splitName(name), birthDate: year ? `${year}-${month.padStart(2, '0')}-${day.padStart(2, '0')}` : '' } : null;
 }
@@ -148,6 +158,13 @@ export function readHeader(lines) {
 
 /** Words of a name without case, accents, punctuation and suffixes. */
 const nameWords = (name) => name.replace(SUFFIX, '').normalize('NFD').replace(/[^\p{L}\s-]/gu, '').toUpperCase().split(/[\s-]+/).filter(Boolean);
+
+/** Whether a line is MyQuest's page footer: "DOE,JANE (AB123456C)  1 / 2  01/23/26". @param {Line} line @param {Patient|null} patient */
+function isNameFooter({ cells }, patient) {
+  const words = (name) => nameWords(name.replace(/,/g, ' ')).sort().join(' ');
+  return Boolean(patient?.family) && cells.some((c) => /^\d+ ?\/ ?\d+$/.test(c.text.trim()))
+    && words(cells[0].text.replace(/\(.*/, '')) === words([...patient.given, patient.family].join(' '));
+}
 
 /** "Jane Van Dyke" gives only "Dyke", "VAN DYKE, JANE" both words. Father and son may differ only in their suffix. */
 function isSameFamily(a, b) {
@@ -210,9 +227,9 @@ function cleanRows(rows) {
 /** @param {Item[]} items @param {{match:(name:string, context?:string)=>import('./dictionary.js').DictEntry|null}} dict @returns {Report} */
 export function readReport(items, dict) {
   const lines = buildLines(items);
-  const parts = splitCopies(lines).map((copyLines, copy) => {
+  const parts = splitCopies(readGoalTables(lines)).map((copyLines, copy) => {
     const header = readHeader(copyLines);
-    const rows = findResults(dropRepeated(copyLines, dict), dict, { copy, collected: header.collected });
+    const rows = findResults(dropRepeated(copyLines.filter((l) => !isNameFooter(l, header.patient)), dict), dict, { copy, collected: header.collected });
     // Without a date of its own, a row follows the report's date when the member edits it.
     for (const row of rows) if (row.collected && isDatedLike(row.collected, header.collected)) row.collected = null;
     return { ...header, rows: cleanRows(rows) };

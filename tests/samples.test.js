@@ -70,7 +70,8 @@ test('private samples', async (t) => {
   for (const sample of samples) {
     const { name, items } = sample;
     await t.test(`private sample with ${items.at(-1)?.page} pages`, () => {
-      const { report, rows } = checkReport(sample, 7);
+      // A report of one or two tests needs its number of rows in expected.json.
+      const { report, rows } = checkReport(sample, expected[name]?.rows ?? 7);
       assert.equal(rows.filter((r) => !r.entry).length, 0, 'no unrecognized rows');
       assert.equal(rows.filter((r) => r.issues.length).map((r) => `${idOf(r)}: ${r.issues}`).join('; '), '', 'no rows with an issue');
       // Function adds the lab's own report as an appendix.
