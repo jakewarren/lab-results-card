@@ -931,9 +931,9 @@ test("a culture's specimen ends with its block", () => {
   }
   assert.deepEqual(found([[40, 'CHEMISTRY']], [[60, 'SPECIMEN SOURCE: PLEURAL FLUID']], row(60, 'glucose')), [[null]]);
   // So may be those at the title's own x, if nothing says that it is a culture.
-  assert.deepEqual(found([[40, 'CHEMISTRY, PLEURAL FLUID']], [[50, 'Fasting: NO']], row(40, 'glucose')), [[null]]);
+  for (const note of ['Fasting: NO', 'SPECIMEN SOURCE: PLEURAL FLUID']) assert.deepEqual(found([[40, 'CHEMISTRY, PLEURAL FLUID']], [[50, note]], row(40, 'glucose')), [[null]], note);
   const urine = (...lines) => found([[40, 'URINALYSIS']], ...lines, [[40, 'COLOR'], [200, 'YELLOW'], [330, 'YELLOW']], [[40, 'GLUCOSE'], [200, 'NEGATIVE'], [330, 'NEGATIVE']]);
-  for (const note of ['Fasting: NO', 'Comment: first morning']) assert.deepEqual(urine([[50, note]]), [['urine-color'], ['urine-glucose']], note);
+  for (const note of ['Fasting: NO', 'Comment: first morning', 'SPECIMEN SOURCE: URINE']) assert.deepEqual(urine([[50, note]]), [['urine-color'], ['urine-glucose']], note);
 });
 
 test('blood alcohol is printed in mg/dL and in g/dL(%), and both are read', () => {

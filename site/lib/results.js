@@ -63,8 +63,8 @@ const CLASS = /^class\s+(0\/1|[0-6])(?=\s|$)/i;
 export const PANEL = /\b(panel|profile|cbc|chemistry)\b/i;
 // Words that sentences use and panel names don't.
 const SENTENCE = /\b(is|are|was|were|be|been|may|can|should|will|has|have|not|when|than|this|that|from|during)\b/;
-// What Quest prints under a culture's title. "Fasting: NO" may stand above tests at the title's own x.
-const CULTURE_LINE = /^(micro number|test status|specimen (source|quality)): *\S/i;
+// What Quest prints only under a culture's title. "SPECIMEN SOURCE: URINE" may also stand above tests at the title's own x.
+const CULTURE_LINE = /^(micro number|test status|specimen quality): *\S/i;
 const RESULT = '(?:(?:not |none |non[- ]?|(?:weak|low|high|strong|repeated|presumptive)(?:ly)? )?(?:detected|reactive|seen|immune|present|pos(?:itive)?)'
   + '|undetect(?:ed|able)|below detection limit|no antibod(?:y|ies) detected|(?:not|none) observed|within normal limits|no growth|neg(?:ative)?|(?:ab)?normal|absent|trace|equivocal|indeterminate|inconclusive|borderline)';
 const RESULT_WORDS = new RegExp(`\\b${RESULT}\\b`, 'gi');
