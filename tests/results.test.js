@@ -887,6 +887,36 @@ test("a title's specimen holds for all its tests, and one in a page header for n
   for (const note of ['Patient Name: Fluid Street Clinic', 'Fasting: drink fluids as needed']) assert.deepEqual(found(note), ['glucose', 'albumin'], note);
 });
 
+test("a culture's specimen ends with its block", () => {
+  const found = (...lines) => findResults([HEADER, ...lines].map((cells, i) => L(100 + 12 * i, cells)), realDict).filter((r) => r.value).map((r) => [r.entry?.id ?? null, ...r.issues]);
+  const tests = { tsh: ['2.1', '0.40-4.50 mIU/L'], glucose: ['88', '65-99 mg/dL'], lithium: ['0.7', '0.6-1.2 mmol/L'] };
+  const row = (x, id) => [[x, id.toUpperCase()], [200, tests[id][0]], [330, tests[id][1]]];
+  for (const [title, source] of [
+    ['SALMONELLA AND SHIGELLA, CULTURE', 'STOOL'], ['CULTURE, AEROBIC AND ANAEROBIC', 'ABDOMINAL FLUID'], ['CULTURE, URINE, ROUTINE', 'URINE'], ['CULTURE, BLOOD', 'BLOOD'], ['CULTURE, STOOL', 'STOOL'],
+  ]) {
+    const details = { 'MICRO NUMBER': '12345678', 'TEST STATUS': 'FINAL', 'SPECIMEN SOURCE': source, 'SPECIMEN QUALITY': 'ADEQUATE' };
+    for (const x of [50, 60]) {
+      // The last line may be the one that names the specimen.
+      for (const labels of [Object.keys(details), ['TEST STATUS', 'SPECIMEN SOURCE']]) {
+        for (const line of [(label) => [[x, `${label}: ${details[label]}`]], (label) => [[x, `${label}:`], [160, details[label]]]]) {
+          const block = [[[40, title]], ...labels.map(line)];
+          assert.deepEqual(found(...block, row(40, 'tsh'), row(40, 'lithium')), [['tsh'], ['lithium']], `${title} ${x}`);
+          assert.equal(found(...block, row(40, 'glucose'))[0][0], 'glucose', `${title} ${x}`);
+        }
+      }
+    }
+  }
+  // Tests indented under such lines are from that specimen.
+  for (const note of ['Fasting: NO', 'SPECIMEN SOURCE: PLEURAL FLUID', 'TEST STATUS: FINAL']) {
+    for (const x of [50, 60]) assert.deepEqual(found([[40, 'CHEMISTRY, PLEURAL FLUID']], [[50, note]], row(x, 'glucose'), row(x, 'tsh')), [[null], [null]], `${note} ${x}`);
+  }
+  assert.deepEqual(found([[40, 'CHEMISTRY']], [[60, 'SPECIMEN SOURCE: PLEURAL FLUID']], row(60, 'glucose')), [[null]]);
+  // So may be those at the title's own x, if nothing says that it is a culture.
+  assert.deepEqual(found([[40, 'CHEMISTRY, PLEURAL FLUID']], [[50, 'Fasting: NO']], row(40, 'glucose')), [[null]]);
+  const urine = (...lines) => found([[40, 'URINALYSIS']], ...lines, [[40, 'COLOR'], [200, 'YELLOW'], [330, 'YELLOW']], [[40, 'GLUCOSE'], [200, 'NEGATIVE'], [330, 'NEGATIVE']]);
+  for (const note of ['Fasting: NO', 'Comment: first morning']) assert.deepEqual(urine([[50, note]]), [['urine-color'], ['urine-glucose']], note);
+});
+
 test('blood alcohol is printed in mg/dL and in g/dL(%), and both are read', () => {
   for (const unit of ['g/dL(%)', 'g/dL (%)']) {
     for (const second of [[[200, '0.080'], [330, `<0.010 ${unit}`]], [[200, `0.080 ${unit}`], [330, '<0.010']], [[200, '0.080'], [260, unit], [330, '<0.010']]]) {

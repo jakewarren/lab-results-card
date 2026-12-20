@@ -25,9 +25,9 @@ import {
  *  x of each column label; valueEnd = where right-aligned values end, if there is no range column; others = columns with nothing about this result; isUnclear = not exactly one value column;
  *  hasUnknown = another label ('Goal') between the value and the range.
  *  A missing one is undefined, so every comparison with it is false. */
-/** @typedef {{x:number, text:string, collected:string|null, end:number, titleX?:number, rowX?:number}} Heading
+/** @typedef {{x:number, text:string, collected:string|null, end:number, titleX?:number, rowX?:number, isCulture?:boolean}} Heading
  *  end = index of its last line; titleX = x of its last line until its first test;
- *  rowX = x of its tests, once one was seen indented. */
+ *  rowX = x of its tests, once one was seen indented; isCulture = it has lines about its specimen instead. */
 /** @typedef {{i:number, cols:Columns, context?:string, collected:string|null, isTable?:boolean}} Skipped a line without a row: its index,
  *  and the columns, heading and date above it; isTable = in a table of risk bands or of results by date. */
 
@@ -63,6 +63,8 @@ const CLASS = /^class\s+(0\/1|[0-6])(?=\s|$)/i;
 export const PANEL = /\b(panel|profile|cbc|chemistry)\b/i;
 // Words that sentences use and panel names don't.
 const SENTENCE = /\b(is|are|was|were|be|been|may|can|should|will|has|have|not|when|than|this|that|from|during)\b/;
+// What Quest prints under a culture's title. "Fasting: NO" may stand above tests at the title's own x.
+const CULTURE_LINE = /^(micro number|test status|specimen (source|quality)): *\S/i;
 const RESULT = '(?:(?:not |none |non[- ]?|(?:weak|low|high|strong|repeated|presumptive)(?:ly)? )?(?:detected|reactive|seen|immune|present|pos(?:itive)?)'
   + '|undetect(?:ed|able)|below detection limit|no antibod(?:y|ies) detected|(?:not|none) observed|within normal limits|no growth|neg(?:ative)?|(?:ab)?normal|absent|trace|equivocal|indeterminate|inconclusive|borderline)';
 const RESULT_WORDS = new RegExp(`\\b${RESULT}\\b`, 'gi');
@@ -586,7 +588,7 @@ export function findResults(lines, dict, { copy = 0, collected: reportDate = lin
   function readHeading(i, x, collected) {
     const { text } = lines[i];
     const wraps = heading?.end === i - 1
-      && (x > heading.x + SAME_X ? x <= heading.x + WRAP_INDENT : heading.collected && sameX(x, heading.x) && !PANEL.test(text));
+      && (x > heading.x + SAME_X ? x <= heading.x + (heading.isCulture ? TITLE_INDENT : WRAP_INDENT) : heading.collected && sameX(x, heading.x) && !PANEL.test(text));
     if (!collected && (wraps || sameX(x, heading?.rowX))) {
       heading.text += `\n${text}`;
       readSigns(text);
@@ -650,11 +652,12 @@ export function findResults(lines, dict, { copy = 0, collected: reportDate = lin
     const isSubheading = /^m[ai]croscopic/i.test(text) && URINE.test(heading?.text);
     const isNote = isSubheading || (isLabel ? !URINE.test(text) : !collected && isSentence(text));
 
-    // Standalone tests sit at the heading's own x, left of the panel's tests.
-    if (heading?.rowX !== undefined && x <= heading.x + SAME_X && !isNote) {
+    // Standalone tests sit at the heading's own x, left of the panel's tests and of the lines of a culture.
+    if ((heading?.rowX !== undefined || heading?.isCulture) && x <= heading.x + SAME_X && !isNote) {
       heading = null;
       isNewPanel = true;
     }
+    if (x > heading?.x + SAME_X && CULTURE_LINE.test(line.text)) heading.isCulture = true;
 
     const last = rows.at(-1);
     const isDated = collected && !hasText;
