@@ -25,9 +25,10 @@ import {
  *  x of each column label; valueEnd = where right-aligned values end, if there is no range column; others = columns with nothing about this result; isUnclear = not exactly one value column;
  *  hasUnknown = another label ('Goal') between the value and the range.
  *  A missing one is undefined, so every comparison with it is false. */
-/** @typedef {{x:number, text:string, collected:string|null, end:number, titleX?:number, rowX?:number, isCulture?:boolean}} Heading
+/** @typedef {{x:number, text:string, collected:string|null, end:number, titleX?:number, rowX?:number, isCulture?:boolean, isGerm?:boolean}} Heading
  *  end = index of its last line; titleX = x of its last line until its first test;
- *  rowX = x of its tests, once one was seen indented; isCulture = it has lines about its specimen instead. */
+ *  rowX = x of its tests, once one was seen indented; isCulture = it has lines about its specimen instead;
+ *  isGerm = it stands below a culture and may name what grew, above the antibiotics tested on it. */
 /** @typedef {{i:number, cols:Columns, context?:string, collected:string|null, isTable?:boolean}} Skipped a line without a row: its index,
  *  and the columns, heading and date above it; isTable = in a table of risk bands or of results by date. */
 
@@ -65,6 +66,7 @@ export const PANEL = /\b(panel|profile|cbc|chemistry)\b/i;
 const SENTENCE = /\b(is|are|was|were|be|been|may|can|should|will|has|have|not|when|than|this|that|from|during)\b/;
 // What Quest prints only under a culture's title. "SPECIMEN SOURCE: URINE" may also stand above tests at the title's own x.
 const CULTURE_LINE = /^(micro number|test status|specimen quality): *\S/i;
+const CULTURE = /\b(culture|susceptibilit(?:y|ies)|isolate)\b/i;
 const RESULT = '(?:(?:not |none |non[- ]?|(?:weak|low|high|strong|repeated|presumptive)(?:ly)? )?(?:detected|reactive|seen|immune|present|pos(?:itive)?)'
   + '|undetect(?:ed|able)|below detection limit|no antibod(?:y|ies) detected|(?:not|none) observed|within normal limits|no growth|neg(?:ative)?|(?:ab)?normal|absent|trace|equivocal|indeterminate|inconclusive|borderline)';
 const RESULT_WORDS = new RegExp(`\\b${RESULT}\\b`, 'gi');
@@ -377,6 +379,9 @@ export function findResults(lines, dict, { copy = 0, collected: reportDate = lin
   /** Whether another panel may have started since the last sign. */
   let isNewPanel = false;
 
+  /** Whether the last title or row is a culture's, or stands below one without being another test. */
+  let inCulture = false;
+
   const addRow = (row) => rows.push({
     id: `${copy}:${rows.length}`, value: null, unit: '', range: null, flag: null, collected: null, copy,
     issues: [], origin: 'parser', confirmed: false, excluded: false, ...row,
@@ -608,7 +613,9 @@ export function findResults(lines, dict, { copy = 0, collected: reportDate = lin
       }
       // Lines right below each other are one heading: a title and its dates.
       readSigns(text, PANEL.test(text) || heading?.end !== i - 1);
-      heading = { x, text, collected, end: i, titleX: x };
+      const isGerm = inCulture && !collected && !PANEL.test(text) && !dict.match(text);
+      inCulture = isGerm || CULTURE.test(text);
+      heading = { x, text: isGerm ? `${text}\nCULTURE` : text, collected, end: i, titleX: x, isGerm };
     }
   }
 
@@ -653,7 +660,7 @@ export function findResults(lines, dict, { copy = 0, collected: reportDate = lin
     const isNote = isSubheading || (isLabel ? !URINE.test(text) : !collected && isSentence(text));
 
     // Standalone tests sit at the heading's own x, left of the panel's tests and of the lines of a culture.
-    if ((heading?.rowX !== undefined || heading?.isCulture) && x <= heading.x + SAME_X && !isNote) {
+    if (((heading?.rowX !== undefined || heading?.isCulture) && x <= heading.x + SAME_X && !isNote) || (heading?.isGerm && x < heading.x - SAME_X)) {
       heading = null;
       isNewPanel = true;
     }
@@ -664,6 +671,7 @@ export function findResults(lines, dict, { copy = 0, collected: reportDate = lin
     if (isDated) named.set(line, resultUnder(i, x));
     const used = isLabel || isDated ? 0 : readRow(i, x);
     const row = rows.at(-1) === last ? null : rows.at(-1);
+    if (row) inCulture = !row.entry && (inCulture || CULTURE.test(row.name));
     for (let n = i; n < i + (used || 1); n++) {
       if (row) rowOf.set(lines[n], row);
       else skipped.push({ i: n, cols, context: heading?.text, collected: currentDate() });

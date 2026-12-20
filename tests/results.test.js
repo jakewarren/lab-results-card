@@ -906,6 +906,25 @@ test('a lone "U" is the unit of an antibody, and makes no other result sure', ()
   for (const cells of [[[200, '88 U'], [330, '65-99 mg/dL']], [[200, '88'], [260, 'U'], [330, '65-99 mg/dL']]]) assert.deepEqual(read('GLUCOSE', ...cells), ['88', "[arb'U]", undefined]);
 });
 
+test('antibiotics tested on a germ are no blood levels, also when the germ has a line of its own', () => {
+  const found = (...rows) => findResults([HEADER, ...rows].map((cells, i) => L(100 + 12 * i, cells)), realDict).filter((r) => r.value).map((r) => r.entry?.id ?? null);
+  const culture = [[[40, 'CULTURE, BLOOD']], [[50, 'TEST STATUS: FINAL']], [[50, 'SPECIMEN SOURCE: BLOOD']]];
+  const drugs = (x) => [[[x, 'GENTAMICIN'], [200, '<=1'], [330, 'mcg/mL']], [[x, 'VANCOMYCIN'], [200, '2'], [330, 'mcg/mL']]];
+  const LITHIUM = [[40, 'LITHIUM'], [200, '0.8'], [330, '0.6-1.2 mmol/L']];
+  for (const [germ, drug] of [[40, 40], [40, 50], [50, 50]]) {
+    assert.deepEqual(found(...culture, [[germ, 'STAPHYLOCOCCUS AUREUS']], ...drugs(drug)), [null, null], `${germ} ${drug}`);
+    assert.deepEqual(found([[40, 'CULTURE, BLOOD Collected: 02/03/2026']], [[germ, 'ESCHERICHIA COLI']], ...drugs(drug), [[germ, 'KLEBSIELLA PNEUMONIAE']], ...drugs(drug)), [null, null, null, null], `${germ} ${drug}`);
+  }
+  // A culture that is a row itself.
+  assert.deepEqual(found([[40, 'CULTURE, BLOOD'], [200, 'MIXED FLORA']], [[40, 'ESCHERICHIA COLI']], ...drugs(50)), [null, null, null]);
+  // Any other title or test ends it, and so does a test left of the culture's lines.
+  for (const title of ['LITHIUM', 'THERAPEUTIC DRUG PANEL', 'DRUG LEVELS Collected: 02/03/2026']) {
+    assert.deepEqual(found(...culture, [[40, 'STAPHYLOCOCCUS AUREUS']], ...drugs(50), [[40, title]], [[50, 'LITHIUM'], ...LITHIUM.slice(1)]), [null, null, 'lithium'], title);
+  }
+  assert.deepEqual(found(...culture, [[40, 'TSH'], [200, '2.1'], [330, '0.40-4.50 mIU/L']], [[40, 'DRUG LEVELS']], ...drugs(50)), ['tsh', 'gentamicin', 'vancomycin']);
+  assert.deepEqual(found(...culture, [[70, 'SPECIAL STAIN']], LITHIUM), ['lithium']);
+});
+
 test("a culture's specimen ends with its block", () => {
   const found = (...lines) => findResults([HEADER, ...lines].map((cells, i) => L(100 + 12 * i, cells)), realDict).filter((r) => r.value).map((r) => [r.entry?.id ?? null, ...r.issues]);
   const tests = { tsh: ['2.1', '0.40-4.50 mIU/L'], glucose: ['88', '65-99 mg/dL'], lithium: ['0.7', '0.6-1.2 mmol/L'] };
