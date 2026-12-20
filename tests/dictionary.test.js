@@ -133,6 +133,18 @@ test('a title names its specimen between commas, and its date, a reflex or anoth
   ['GLUCOSE', 'Specimen type: CSF', null],
 ]));
 
+test('what follows the label of a specimen is one, not a note', () => matches([
+  ['GLUCOSE', 'Specimen: Pleural Fluid', null],
+  ['GLUCOSE', 'Source: Stool', null],
+  ['GLUCOSE', 'Specimen Type: Synovial Fluid', null],
+  ['GLUCOSE', 'SPECIMEN SOURCE: SALIVA', null],
+  ['GLUCOSE', 'Sample type: Saliva', null],
+  ['GLUCOSE', 'Source: Pleural Fluid Collected: 02/03/2026', null],
+  ['GLUCOSE', 'Specimen: Serum', 'glucose'],
+  ['GLUCOSE', 'Specimen: AB123456 Collected: 02/03/2026', 'glucose'],
+  ['GLUCOSE', 'Source: Fluid Street Clinic', 'glucose'],
+]));
+
 test('a specimen or a culture in a note or a page header hides no blood test', () => {
   for (const note of [
     'Patient Name: Fluid Street Clinic', 'Fasting: drink fluids as needed', 'Comment: results confirmed by repeat, no hair or nail products',
