@@ -66,7 +66,7 @@ function rowElement(row, reportDate) {
   if (entry && normalizeName(entry.name) !== normalizeName(name)) test.append(el('span', { class: 'detail' }, entry.name));
   if (reportDate !== undefined) test.append(el('span', { class: row.collected ? 'detail' : 'detail report-date' }, dateText(row.collected ?? reportDate)));
   const result = el('td', { role: 'cell', class: 'result', id: `result-${id}` }, value?.text ?? '—');
-  if (value && unit) result.append(' ', el('span', { class: 'unit' }, unitText(unit)));
+  if (value && unit) result.append(' ', el('span', { class: 'unit' }, unitText(unit, row.rawText)));
   if (value && flag) result.append(' ', el('span', { class: 'flag' }, FLAGS[flag]));
 
   const lines = statusLines(row).map(([icon, text]) => el('p', {}, el('span', { 'aria-hidden': 'true' }, `${icon} `), text));

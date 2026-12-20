@@ -1,7 +1,7 @@
 import { EXAMPLE } from './ai-prompt.js';
 import { isRepeat, rangeStatus, runChecks } from './checks.js';
 import { normalizeName } from './dictionary.js';
-import { BLOOD_TYPES, isOtherTable, isRemark, PANEL, readFlag, RESULT_WORD, UNFINISHED, URINE } from './results.js';
+import { BLOOD_TYPES, isOtherTable, isRemark, PANEL, readFlag, RESULT_WORD, unitBehind, UNFINISHED, URINE } from './results.js';
 import { isUnread, readValue, valueText } from './review-state.js';
 import { isDatedLike, isSameDate, normalizeUnit, parseCollected, parseRangeCell } from './values.js';
 
@@ -265,7 +265,7 @@ function answerRow(answer, report, dict, { isUnsure, day }) {
   const at = findPrinted(report.pdfText, name, fields);
   const shown = at < 0 ? findPrinted(report.pdfText, name) : at;
   const row = {
-    id: '', name, entry, value: read?.value ?? null, unit: normalizeUnit(answer.unit) || parsed.unit, range: parsed.range,
+    id: '', name, entry, value: read?.value ?? null, unit: normalizeUnit(answer.unit) || unitBehind(parsed, read?.value, entry), range: parsed.range,
     flag: read ? read.flag ?? given : null, collected: date && !(day && isDay(date)) ? date : null, copy: 0,
     rawText: shown < 0 ? '' : report.pdfText.slice(report.pdfText.lastIndexOf('\n', shown) + 1).split('\n')[0],
     issues: read ? [] : ['not-read'], origin: entry ? 'ai' : 'parser', confirmed: false, excluded: false,

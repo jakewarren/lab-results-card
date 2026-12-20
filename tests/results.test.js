@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createDictionary } from '../site/lib/dictionary.js';
+import { codeFor } from '../site/lib/fhir.js';
 import { findResults } from '../site/lib/results.js';
 import { L, loadDict } from './helpers.js';
 
@@ -690,7 +691,7 @@ test('lab codes, flags, units and labelled cells are not possible values', () =>
     [[40, 'GLUCOSE'], [150, 'X7'], [200, '115'], [240, 'High'], [270, 'mg/dL'], [300, 'Final'], [350, '65-99'], [480, '01']],
     [[40, 'ANTI-CCP'], [150, 'X7'], [200, '88'], [270, 'U'], [300, 'Final'], [350, '<20'], [480, '01']]);
   assert.deepEqual(checks(labelled), [['glucose', '115', false], [null, '88', false]]);
-  assert.deepEqual(labelled.map((r) => [r.unit, r.range.high, r.flag]), [['mg/dL', 99, 'H'], ['U', 20, null]]);
+  assert.deepEqual(labelled.map((r) => [r.unit, r.range.high, r.flag]), [['mg/dL', 99, 'H'], ["[arb'U]", 20, null]]);
   assert.deepEqual(checks(find(HEADER, [[40, 'GLUCOSE'], [180, '*'], [200, '88'], [330, '65-99 mg/dL']])), [['glucose', '88', false]]);
   // With nothing else to read, the code may be all that was printed.
   assert.deepEqual(checks(find(HEADER, [[40, 'GLUCOSE'], [200, '01'], [330, '65-99 mg/dL']])), [['glucose', '01', true]]);
@@ -876,6 +877,143 @@ test('a test name can be a title or have its values on the next line', () => {
     for (const header of [[HEADER], []]) assert.deepEqual(checkReal(...header, title, cortisol), [['cortisol-total', '9.9', false]]);
   }
   assert.deepEqual(checkReal(HEADER, [...GLUCOSE_43, [480, 'Collected: 02/03/2026']], SODIUM), [['glucose', '88', false], ['sodium', '80', false]]);
+});
+
+test("a title's specimen holds for all its tests, and one in a page header for none", () => {
+  const tests = [[[50, 'GLUCOSE'], [200, '88'], [330, '65-99 mg/dL']], [[50, 'APPEARANCE']], [[50, 'ALBUMIN'], [200, '4.1'], [330, '3.6-5.1 g/dL']]];
+  const found = (...headings) => findResults([HEADER, ...headings.map((h) => [[40, h]]), ...tests].map((cells, i) => L(100 + 12 * i, cells)), realDict)
+    .filter((r) => r.value).map((r) => r.entry?.id ?? null);
+  for (const title of ['CHEMISTRY, PLEURAL FLUID', 'CHEMISTRY, PLEURAL FLUID Collected: 02/03/2026 04:05 PM UTC']) assert.deepEqual(found(title), [null, null], title);
+  for (const note of ['Patient Name: Fluid Street Clinic', 'Fasting: drink fluids as needed']) assert.deepEqual(found(note), ['glucose', 'albumin'], note);
+});
+
+test('a level that may be free or total is listed without a code', () => {
+  for (const [title, name, value, range] of [['PHENYTOIN, FREE', 'PHENYTOIN', '1.2', '1.0-2.0 mcg/mL'], ['LITHIUM, RBCS', 'LITHIUM', '0.3', 'mmol/L'], ['VALPROIC ACID, TOTAL AND FREE', 'VALPROIC ACID', '80', '50-100 mcg/mL']]) {
+    for (const x of [50, 60]) {
+      const rows = findResults([HEADER, [[40, title]], [[x, name], [200, value], [330, range]]].map((cells, i) => L(100 + 12 * i, cells)), realDict);
+      assert.deepEqual(rows.map((r) => [r.entry, r.name, r.rawText.includes(value)]), [[null, name, true]], `${title} ${x}`);
+    }
+  }
+});
+
+test('a lone "U" is the unit of an antibody, and makes no other result sure', () => {
+  const read = (name, ...cells) => {
+    const [row] = findResults([HEADER, [[40, name], ...cells]].map((c, i) => L(100 + 12 * i, c)), realDict);
+    return [row.value?.text, row.unit, codeFor(row.entry, row.unit, row.value)];
+  };
+  const name = 'ACTIN (SMOOTH MUSCLE) ANTIBODY (IGG)';
+  for (const cells of [[[200, '<20'], [330, '<20 U']], [[200, '<20 U'], [330, '<20']], [[200, '<20'], [260, 'U'], [330, '<20']]]) assert.deepEqual(read(name, ...cells), ['<20', "[arb'U]", '44706-0']);
+  for (const cells of [[[200, '88 U'], [330, '65-99 mg/dL']], [[200, '88'], [260, 'U'], [330, '65-99 mg/dL']]]) assert.deepEqual(read('GLUCOSE', ...cells), ['88', "[arb'U]", undefined]);
+});
+
+test('antibiotics tested on a germ are no blood levels, also when the germ has a line of its own', () => {
+  const found = (...rows) => findResults([HEADER, ...rows].map((cells, i) => L(100 + 12 * i, cells)), realDict).filter((r) => r.value).map((r) => r.entry?.id ?? null);
+  const culture = [[[40, 'CULTURE, BLOOD']], [[50, 'TEST STATUS: FINAL']], [[50, 'SPECIMEN SOURCE: BLOOD']]];
+  const drugs = (x) => [[[x, 'GENTAMICIN'], [200, '<=1'], [330, 'mcg/mL']], [[x, 'VANCOMYCIN'], [200, '2'], [330, 'mcg/mL']]];
+  const LITHIUM = [[40, 'LITHIUM'], [200, '0.8'], [330, '0.6-1.2 mmol/L']];
+  for (const [germ, drug] of [[40, 40], [40, 50], [50, 50]]) {
+    assert.deepEqual(found(...culture, [[germ, 'STAPHYLOCOCCUS AUREUS']], ...drugs(drug)), [null, null], `${germ} ${drug}`);
+    assert.deepEqual(found([[40, 'CULTURE, BLOOD Collected: 02/03/2026']], [[germ, 'ESCHERICHIA COLI']], ...drugs(drug), [[germ, 'KLEBSIELLA PNEUMONIAE']], ...drugs(drug)), [null, null, null, null], `${germ} ${drug}`);
+  }
+  // A culture that is a row itself.
+  assert.deepEqual(found([[40, 'CULTURE, BLOOD'], [200, 'MIXED FLORA']], [[40, 'ESCHERICHIA COLI']], ...drugs(50)), [null, null, null]);
+  // Any other title or test ends it, and so does a test left of the culture's lines.
+  for (const title of ['LITHIUM', 'THERAPEUTIC DRUG PANEL', 'DRUG LEVELS Collected: 02/03/2026', 'THERAPEUTIC DRUG MONITORING', 'DRUG LEVELS', 'TOXICOLOGY']) {
+    assert.deepEqual(found(...culture, [[40, 'STAPHYLOCOCCUS AUREUS']], ...drugs(50), [[40, title]], [[50, 'LITHIUM'], ...LITHIUM.slice(1)]), [null, null, 'lithium'], title);
+  }
+  assert.deepEqual(found(...culture, [[40, 'TSH'], [200, '2.1'], [330, '0.40-4.50 mIU/L']], [[40, 'DRUG LEVELS']], ...drugs(50)), ['tsh', 'gentamicin', 'vancomycin']);
+  assert.deepEqual(found(...culture, [[70, 'SPECIAL STAIN']], LITHIUM), ['lithium']);
+  for (const title of ['THERAPEUTIC DRUG MONITORING', 'DRUG LEVELS', 'TOXICOLOGY']) {
+    for (const x of [40, 50]) assert.deepEqual(found(...culture, [[40, 'STAPHYLOCOCCUS AUREUS']], ...drugs(50), [[40, title]], ...drugs(x)), [null, null, 'gentamicin', 'vancomycin'], title);
+  }
+  // A germ's line may name drugs too.
+  for (const germ of ['MULTI-DRUG RESISTANT ESCHERICHIA COLI', 'LOW LEVEL GROWTH OF YEAST']) assert.deepEqual(found(...culture, [[40, germ]], ...drugs(50)), [null, null], germ);
+  // A level at the antibiotics' own x has no title to end the culture, but no germ is tested for it.
+  const TROUGH = [[40, 'VANCOMYCIN, TROUGH'], [200, '12.0'], [330, '10.0-20.0 mcg/mL']];
+  assert.deepEqual(found(...culture, [[40, 'STAPHYLOCOCCUS AUREUS']], ...drugs(40), LITHIUM, TROUGH), [null, null, 'lithium', 'vancomycin-trough']);
+});
+
+test("a culture's specimen ends with its block", () => {
+  const found = (...lines) => findResults([HEADER, ...lines].map((cells, i) => L(100 + 12 * i, cells)), realDict).filter((r) => r.value).map((r) => [r.entry?.id ?? null, ...r.issues]);
+  const tests = { tsh: ['2.1', '0.40-4.50 mIU/L'], glucose: ['88', '65-99 mg/dL'], lithium: ['0.7', '0.6-1.2 mmol/L'] };
+  const row = (x, id) => [[x, id.toUpperCase()], [200, tests[id][0]], [330, tests[id][1]]];
+  for (const [title, source] of [
+    ['SALMONELLA AND SHIGELLA, CULTURE', 'STOOL'], ['CULTURE, AEROBIC AND ANAEROBIC', 'ABDOMINAL FLUID'], ['CULTURE, URINE, ROUTINE', 'URINE'], ['CULTURE, BLOOD', 'BLOOD'], ['CULTURE, STOOL', 'STOOL'],
+  ]) {
+    const details = { 'MICRO NUMBER': '12345678', 'TEST STATUS': 'FINAL', 'SPECIMEN SOURCE': source, 'SPECIMEN QUALITY': 'ADEQUATE' };
+    for (const x of [50, 60]) {
+      // The last line may be the one that names the specimen.
+      for (const labels of [Object.keys(details), ['TEST STATUS', 'SPECIMEN SOURCE']]) {
+        for (const line of [(label) => [[x, `${label}: ${details[label]}`]], (label) => [[x, `${label}:`], [160, details[label]]]]) {
+          const block = [[[40, title]], ...labels.map(line)];
+          assert.deepEqual(found(...block, row(40, 'tsh'), row(40, 'lithium')), [['tsh'], ['lithium']], `${title} ${x}`);
+          assert.equal(found(...block, row(40, 'glucose'))[0][0], 'glucose', `${title} ${x}`);
+        }
+      }
+    }
+  }
+  // Tests indented under such lines are from that specimen.
+  for (const note of ['Fasting: NO', 'SPECIMEN SOURCE: PLEURAL FLUID', 'TEST STATUS: FINAL']) {
+    for (const x of [50, 60]) assert.deepEqual(found([[40, 'CHEMISTRY, PLEURAL FLUID']], [[50, note]], row(x, 'glucose'), row(x, 'tsh')), [[null], [null]], `${note} ${x}`);
+  }
+  assert.deepEqual(found([[40, 'CHEMISTRY']], [[60, 'SPECIMEN SOURCE: PLEURAL FLUID']], row(60, 'glucose')), [[null]]);
+  // So may be those at the title's own x, if nothing says that it is a culture.
+  for (const note of ['Fasting: NO', 'SPECIMEN SOURCE: PLEURAL FLUID']) assert.deepEqual(found([[40, 'CHEMISTRY, PLEURAL FLUID']], [[50, note]], row(40, 'glucose')), [[null]], note);
+  const urine = (...lines) => found([[40, 'URINALYSIS']], ...lines, [[40, 'COLOR'], [200, 'YELLOW'], [330, 'YELLOW']], [[40, 'GLUCOSE'], [200, 'NEGATIVE'], [330, 'NEGATIVE']]);
+  for (const note of ['Fasting: NO', 'Comment: first morning', 'SPECIMEN SOURCE: URINE']) assert.deepEqual(urine([[50, note]]), [['urine-color'], ['urine-glucose']], note);
+});
+
+test('blood alcohol is printed in mg/dL and in g/dL(%), and both are read', () => {
+  for (const unit of ['g/dL(%)', 'g/dL (%)']) {
+    for (const second of [[[200, '0.080'], [330, `<0.010 ${unit}`]], [[200, `0.080 ${unit}`], [330, '<0.010']], [[200, '0.080'], [260, unit], [330, '<0.010']]]) {
+      const lines = [HEADER, [[40, 'ALCOHOL, ETHYL'], [200, '80'], [330, '<10 mg/dL']], [[40, 'ALCOHOL, ETHYL'], ...second]];
+      const rows = findResults(lines.map((cells, i) => L(100 + 12 * i, cells)), realDict);
+      assert.deepEqual(rows.map((r) => [r.entry?.id, r.value?.text, r.unit, r.issues]), [['ethyl-alcohol-blood', '80', 'mg/dL', []], ['ethyl-alcohol-blood', '0.080', 'g/dL', []]], JSON.stringify(second));
+    }
+  }
+});
+
+const VIRAL_LOADS = [
+  ['HEPATITIS C VIRAL RNA, QUANTITATIVE, REAL-TIME PCR', 'IU/mL', '11011-4', '38180-6'],
+  ['HEPATITIS B VIRUS DNA, QUANTITATIVE, REAL-TIME PCR', 'IU/mL', '42595-9', '48398-2'],
+  ['HIV-1 RNA, QUANTITATIVE, REAL-TIME PCR', 'copies/mL', '20447-9', '29541-0'],
+  ['CYTOMEGALOVIRUS DNA, QUANTITATIVE, REAL-TIME PCR', 'IU/mL', '72493-0', '72494-8'],
+  ['EPSTEIN-BARR VIRUS DNA, QUANTITATIVE, REAL-TIME PCR', 'IU/mL', '43730-1', '108213-0'],
+];
+/** Value and code of each row. */
+const coded = (...lines) => findResults(lines.map((cells, i) => L(100 + 12 * i, cells)), realDict)
+  .map((r) => [r.value?.text ?? null, r.entry ? codeFor(r.entry, r.unit, r.value) ?? null : null]);
+
+test('a viral load and its logarithm have codes of their own, also with their unit behind a range in words', () => {
+  for (const [name, unit, amount, log] of VIRAL_LOADS) {
+    const load = (value, ...range) => [[[40, name], [200, value], [330, range[0]]], ...range.slice(1).map((text) => [[330, text]])];
+    for (const words of ['NOT DETECTED', 'None Detected', 'Negative']) {
+      assert.deepEqual(coded(HEADER, ...load('1250000', `${words} ${unit}`), ...load('6.10', `${words} Log ${unit}`)), [['1250000', amount], ['6.10', log]], `${name} ${words}`);
+      assert.deepEqual(coded(HEADER, ...load('6.10', words, `Log ${unit}`)), [['6.10', log]], `${name} ${words}, unit below`);
+      assert.deepEqual(coded(HEADER, ...load('6.10', `${words} Log`, unit)), [['6.10', log]], `${name} ${words} Log, unit below`);
+      const myQuest = [[57, name], [356, '6.10'], [420, `Reference Range: ${words} Log ${unit}`]];
+      assert.deepEqual(coded([[57, 'Analyte'], [356, 'Value']], myQuest), [['6.10', log]], `${name} ${words}, MyQuest`);
+    }
+    assert.deepEqual(coded(HEADER, ...load('NOT DETECTED', `NOT DETECTED ${unit}`), ...load('NOT DETECTED', `NOT DETECTED Log ${unit}`)), [['NOT DETECTED', amount], ['NOT DETECTED', log]], name);
+    assert.deepEqual(coded(HEADER, ...load('NOT DETECTED', 'NOT DETECTED')), [['NOT DETECTED', amount]], name);
+    // "<20" alone would be detected below the limit.
+    for (const text of ['NOT DETECTED', 'DETECTED']) {
+      assert.deepEqual(coded(HEADER, ...load(`<20 ${text}`, `NOT DETECTED ${unit}`), ...load(`<1.30 ${text}`, `NOT DETECTED Log ${unit}`)), [[`<20 ${text}`, amount], [`<1.30 ${text}`, log]], name);
+    }
+    assert.deepEqual(coded(HEADER, ...load('<1.30 NOT DETECTED', 'NOT DETECTED')), [['<1.30 NOT DETECTED', null]], name);
+    // Without a unit, or with one that isn't known, a number may be either.
+    for (const range of ['NOT DETECTED', 'NOT DETECTED Log kcps/mL']) assert.deepEqual(coded(HEADER, ...load('6.10', range)), [['6.10', null]], `${name} ${range}`);
+    assert.deepEqual(coded(HEADER, [[40, name], [200, '6.10']]), [['6.10', null]], name);
+  }
+  assert.deepEqual(coded(HEADER, [[40, VIRAL_LOADS[0][0]], [200, '6.10'], [330, '<1.18 LogIU/mL']]), [['6.10', '38180-6']]);
+});
+
+test('a unit behind a range in words gives a dipstick in words none, and a number its own', () => {
+  const urine = (name, value) => coded(HEADER, [[43, 'URINALYSIS Collected: 02/03/2026 04:05 PM UTC']], [[53.5, name], [200, value], [330, 'NEGATIVE mg/dL']]);
+  for (const [name, code] of [['GLUCOSE', '25428-4'], ['KETONES', realDict.match('KETONES', 'URINALYSIS').codes['']], ['PROTEIN', realDict.match('PROTEIN', 'URINALYSIS').codes['']]]) {
+    assert.deepEqual(urine(name, 'NEGATIVE'), [['NEGATIVE', code]], name);
+  }
+  assert.deepEqual(urine('GLUCOSE', '500'), [['500', '5792-7']]);
 });
 
 test('a status read as the result of a urine heading leaves urine nearby', () => {

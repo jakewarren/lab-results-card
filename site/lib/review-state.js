@@ -82,7 +82,7 @@ function apply(row, f) {
   if (f.range !== undefined) next.range = parseRange(f.range);
   if (next.entry === undefined || (next.entry === null && !next.name)) throw new Error('No test');
   // Without a value there is nothing the member has checked, so the earlier issues stay.
-  next.issues = next.value === null ? row.issues : unitIssue(next.entry, next.unit) ? ['unit-unexpected'] : [];
+  next.issues = next.value === null ? row.issues : unitIssue(next.entry, next.unit, next.value) ? ['unit-unexpected'] : [];
   // An unrecognized row stays so until a test is chosen for it.
   if (row.entry === null && row.origin === 'parser' && f.entry === undefined) next.origin = row.origin;
   return next;

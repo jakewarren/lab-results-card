@@ -19,8 +19,17 @@ const UNIT_MAP = {
   // D-dimer in fibrinogen equivalent units or D-dimer units: about a factor of 2 apart.
   'mg/l feu': 'mg/L{FEU}', 'mcg/ml feu': 'ug/mL{FEU}', 'ug/ml feu': 'ug/mL{FEU}', 'ng/ml feu': 'ng/mL{FEU}', 'ng/ml ddu': 'ng/mL{DDU}',
   // Antibody units: arbitrary units, phospholipid units, index values and titers.
-  'au/ml': "[arb'U]/mL", 'units': "[arb'U]", 'gpl-u/ml': "[GPL'U]/mL", 'mpl-u/ml': "[MPL'U]/mL", 'apl-u/ml': "[APL'U]/mL",
+  'au/ml': "[arb'U]/mL", 'units': "[arb'U]", 'u': "[arb'U]", 'gpl-u/ml': "[GPL'U]/mL", 'mpl-u/ml': "[MPL'U]/mL", 'apl-u/ml': "[APL'U]/mL",
   'ai': '{AI}', 'index': '{index}', 'titer': '{titer}',
+  // Viral loads: copies or international units per mL, and their logarithms. RU/mL is relative units, as PLA2R is reported.
+  'copies/ml': '{copies}/mL', 'log copies/ml': '{Log_copies}/mL', 'log10 copies/ml': '{Log_copies}/mL',
+  'log iu/ml': '{Log_IU}/mL', 'log10 iu/ml': '{Log_IU}/mL', 'logiu/ml': '{Log_IU}/mL', 'ru/ml': '{RU}/mL',
+  // G6PD: units per gram of hemoglobin, printed "Hb" or "Hgb".
+  'u/g hb': 'U/g{Hb}', 'u/g hgb': 'U/g{Hb}',
+  // Ratios to creatinine and stool: "mg/g creat" is not "mg/g".
+  'mg/g creat': 'mg/g{creat}', 'mcg/g': 'ug/g',
+  // Blood alcohol: grams per dL are its percent.
+  'g/dl(%)': 'g/dL', 'g/dl (%)': 'g/dL',
 };
 
 export const UCUM_UNITS = new Set(Object.values(UNIT_MAP));
@@ -37,14 +46,19 @@ export function normalizeUnit(text) {
 const PRINTED_UNITS = {
   '[IU]/mL': 'IU/mL', 'u[IU]/mL': 'uIU/mL', 'm[IU]/L': 'mIU/L', 'm[IU]/mL': 'mIU/mL', '[IU]/L': 'IU/L',
   'mL/min/{1.73_m2}': 'mL/min/1.73m2', '10*3/uL': 'Thousand/uL', '10*6/uL': 'Million/uL', '/uL': 'cells/uL',
-  '/[HPF]': '/HPF', '/[LPF]': '/LPF', 'ug/g{creat}': 'mcg/g creat', Ao: 'Angstrom',
+  '/[HPF]': '/HPF', '/[LPF]': '/LPF', 'ug/g{creat}': 'mcg/g creat', 'mg/g{creat}': 'mg/g creat', 'ug/g': 'mcg/g', Ao: 'Angstrom',
   s: 'sec', 'ng/mL{RBCs}': 'ng/mL RBC', '/100{WBCs}': '/100 WBC', 'mg/L{FEU}': 'mg/L FEU', 'ug/mL{FEU}': 'mcg/mL FEU', 'ng/mL{FEU}': 'ng/mL FEU', 'ng/mL{DDU}': 'ng/mL DDU',
   "[arb'U]/mL": 'AU/mL', "[arb'U]": 'units', "[GPL'U]/mL": 'GPL-U/mL', "[MPL'U]/mL": 'MPL-U/mL', "[APL'U]/mL": 'APL-U/mL',
   '{AI}': 'AI', '{index}': 'index', '{titer}': 'titer',
+  '{RU}/mL': 'RU/mL', 'U/g{Hb}': 'U/g Hb', '{copies}/mL': 'copies/mL', '{Log_copies}/mL': 'log copies/mL', '{Log_IU}/mL': 'log IU/mL',
 };
 
-/** @param {string} unit of a row @returns {string} for the member to compare with the PDF, never for the card */
-export const unitText = (unit) => (Object.hasOwn(PRINTED_UNITS, unit) ? PRINTED_UNITS[unit] : unit);
+/** @param {string} unit of a row @param {string} [printed] its lines: "U" and "units" are one unit
+ *  @returns {string} for the member to compare with the PDF, never for the card */
+export function unitText(unit, printed) {
+  if (unit === "[arb'U]" && /(^|\s)U(\s|$)/.test(printed)) return 'U';
+  return Object.hasOwn(PRINTED_UNITS, unit) ? PRINTED_UNITS[unit] : unit;
+}
 
 const NUM = String.raw`(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?|\.\d+`;
 const CMP = String.raw`<\s*OR\s*=|>\s*OR\s*=|<=|>=|<|>`;
@@ -86,6 +100,8 @@ export function parseValueCell(text) {
   const num = t.match(new RegExp(`^((${CMP})?\\s*(${NUM}))(?:\\s+([^\\d\\s].*))?$`, 'i'));
   if (num) {
     const [, core, cmp, digits, unit] = num;
+    // "<20" alone would be detected below the limit.
+    if (cmp && /^(not )?detected$/i.test(unit)) return { value: { kind: 'text', text: t }, flag, unit: '' };
     const number = toNumber(digits);
     const value = cmp
       ? { kind: 'censored', comparator: toComparator(cmp.toUpperCase()), number, text: core }
@@ -119,6 +135,9 @@ export function parseRangeCell(text) {
     return { range: { text: core.replace(/\s+/g, ''), low: toNumber(lo), high: toNumber(hi) }, unit: unitOf(unit) };
   }
   if (t && UCUM_UNITS.has(normalizeUnit(t))) return { range: null, unit: normalizeUnit(t) };
+  // "NOT DETECTED Log IU/mL": without its unit, the logarithm would pass for the amount.
+  const worded = t.match(/^(not detected|none detected|negative)\s+((?![\d<>]).*\/.+)$/i);
+  if (worded) return { range: { text: worded[1] }, unit: normalizeUnit(worded[2]) };
   if (isTiterBound(t) || (WORDS.test(t) && !NO_RANGE.test(t))) return { range: { text: t }, unit: '' };
   return { range: null, unit: '' };
 }

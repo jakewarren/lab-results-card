@@ -1,4 +1,5 @@
 import { normalizeName } from './dictionary.js';
+import { codeFor } from './fhir.js';
 import { isDatedLike, isSameDate } from './values.js';
 
 /** @typedef {import('./results.js').Row} Row */
@@ -10,9 +11,9 @@ import { isDatedLike, isSameDate } from './values.js';
 const squash = (text) => text.replace(/\s+/g, ' ');
 const escape = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-/** @param {DictEntry|null} entry @param {string} unit @returns {boolean} whether the entry has no code for this unit */
-export function unitIssue(entry, unit) {
-  return entry !== null && !Object.hasOwn(entry.codes, unit);
+/** @param {DictEntry|null} entry @param {string} unit @param {Value} [value] @returns {boolean} whether the entry has no code for this unit */
+export function unitIssue(entry, unit, value) {
+  return entry !== null && codeFor(entry, unit, value) === undefined;
 }
 
 /** A bare < or > bound leaves the bound itself out; "< OR =" and the like keep it in. */
@@ -53,7 +54,7 @@ export function runChecks(report) {
     const found = [];
     // "188" isn't "1,188", and "10" isn't "< 10" or "> OR = 10".
     if (pdf && !new RegExp(`(?<![\\w.]|\\d,|[<>≤≥]\\s*(?:[Oo][Rr]\\s*)?=?\\s*)${escape(squash(value.text))}(?![\\w.])`).test(pdf)) found.push('not-in-pdf');
-    if (unitIssue(entry, row.unit)) found.push('unit-unexpected');
+    if (unitIssue(entry, row.unit, value)) found.push('unit-unexpected');
     if (entry) {
       const others = report.otherRows.filter((o) => o.copy !== row.copy && about(o, row, report));
       const disagrees = [...new Set(others.map((o) => o.copy))].some((copy) => !others.some((o) => o.copy === copy && sameResult(o, row)));
