@@ -713,6 +713,10 @@ test('the MyQuest layout: no label on the name, the range in its row, and a foot
     assert.equal(report.copies, 1);
     assert.deepEqual(full(runChecks(report)), expected);
   }
+  // After a report of the same person with a full header, in the same copy: "1 / 1" starts no new one.
+  const before = [[[10, 'Patient: DOE, JANE'], [200, 'DOB: 02/03/1985'], [400, 'Collected: 01/20/2026 09:47']], HEADER, [[30, 'COMPREHENSIVE METABOLIC PANEL']], GLUCOSE];
+  const after = read([...page(1, ...before), ...page(2, ...top, ...first, ...second, ...key, footer(1, 1))]);
+  assert.deepEqual([after.copies, full(runChecks(after))], [1, [['glucose', '88', 'mg/dL', '65-99', null, ''], ...expected]]);
 });
 
 test('only a name stands for the patient above the birth date', () => {
@@ -765,6 +769,10 @@ test('the Instalab layout: a column for the date, the unit in the name, and goal
   assert.equal(other.otherReports, 1, 'another person on the next page');
   const goesOn = next(esr[2], [[40, 'HLA-B27 Antigen'], right(378, 'Negative'), right(571, 'Positive')]);
   assert.deepEqual(ids(runChecks(goesOn)), [['sedimentation-rate', '12', ''], ['hla-b27', 'Positive', '']], 'with its header again');
+
+  const before = [[[10, 'Patient: JANE DOE'], [200, 'DOB: 02/03/1985'], [400, 'Collected: 01/20/2026']], ...own];
+  const behind = read([...page(1, ...before), ...page(2, ...esr)]);
+  assert.deepEqual([behind.copies, ids(runChecks(behind))], [1, [...both.slice(1), both[0]]], 'below a full header');
 
   // With several dates, no value is taken for the current one.
   const several = runChecks(parse(table('Inflammation', ['01/20/26', '10/20/25'], ['HLA-B27 Antigen', 'Negative', 'Positive', 'Positive'], ['ESR (mm/hr)', '<20', '12', '9'])));
