@@ -13,12 +13,12 @@ const redCells = (text) => normalizeName(text).replace(/\bRED BLOOD CELLS?\b/g, 
 
 /** Specimens other than blood and urine, as headings and names say them. The words on one line are one specimen. */
 const SPECIMENS = [
-  /\b(CSF|CEREBROSPINAL FLUID)\b/,
-  /\b(ORAL FLUID|SALIVA|SALIVARY)\b/,
+  /\b(CSF|CEREBROSPINAL FLUIDS?)\b/,
+  /\b(ORAL FLUIDS?|SALIVA|SALIVARY)\b/,
   /\bHAIR\b/,
   /\bNAILS?\b/,
   /\bASPIRATE\b/,
-  /\bBODY FLUID\b/,
+  /(?<!\b(ORAL|CEREBROSPINAL) )\bFLUIDS?\b/, // pleural, synovial and so on
   /\b(STOOL|FECES|FECAL)\b/,
 ];
 /** Antibiotics tested on a germ, and drug panels: from urine or oral fluid, often without saying so. Therapeutic monitoring is about levels in blood. */

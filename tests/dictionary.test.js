@@ -79,6 +79,10 @@ test('a heading that names another specimen never matches a blood entry', () => 
   ['WEST NILE VIRUS IGG', 'WEST NILE VIRUS ANTIBODIES, CEREBROSPINAL FLUID', null],
   ['GLUCOSE', 'GLUCOSE, CSF', null],
   ['GLUCOSE', 'GLUCOSE, BODY FLUID', null],
+  ['ALBUMIN', 'ALBUMIN, PLEURAL FLUID', null],
+  ['GLUCOSE', 'GLUCOSE, PERITONEAL FLUID', null],
+  ['GLUCOSE', 'GLUCOSE, FLUID', null],
+  ['GLUCOSE', 'CHEMISTRY, BODY FLUIDS', null],
   ['THYROGLOBULIN', 'THYROGLOBULIN, FINE NEEDLE ASPIRATE', null],
   ['SELENIUM', 'SELENIUM, HAIR', null],
   ['SELENIUM', 'SELENIUM, NAILS', null],
@@ -103,6 +107,14 @@ test('an entry of that specimen matches, whatever word the heading has for it', 
     assert.ok(own.length);
     for (const x of own) for (const n of [x.name, ...x.aliases]) matches(['', ...words].map((heading) => [n, heading, x.id]));
   }
+});
+
+test('cerebrospinal fluid is CSF, not any fluid', () => {
+  const csf = e('csf-glucose', 'Glucose, CSF', ['GLUCOSE, CSF']);
+  const d = createDictionary({ tests: [glucose, csf] });
+  for (const heading of ['', 'CSF', 'CEREBROSPINAL FLUID']) assert.equal(d.match('GLUCOSE, CSF', heading), csf, heading);
+  for (const heading of ['CEREBROSPINAL FLUID', 'PLEURAL FLUID']) assert.equal(d.match('GLUCOSE', heading), null, heading);
+  assert.equal(d.match('GLUCOSE, CSF', 'PLEURAL FLUID'), null);
 });
 
 test('a specimen is a whole word', () => matches([
