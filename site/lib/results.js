@@ -523,7 +523,7 @@ export function findResults(lines, dict, { copy = 0, collected: reportDate = lin
     if (isMaybeTitle) readSigns(name);
     const isEgfrUnclear = isMaybeTitle || (isPlainEgfr && isMixed(i + used));
     // A heading that names urine may be a note, unless it is dated and the test is indented under it.
-    const isUrinePanel = parseCollected(heading?.text.match(/\burin.*/i)?.[0] ?? '') && x > heading.x + SAME_X;
+    const isUrinePanel = parseCollected(heading?.text.match(/\burin.*/is)?.[0] ?? '') && x > heading.x + SAME_X;
     const isLookAlike = entry && !/^egfr/.test(entry.id) && !isUrinePanel && (sinceUrine < 2 || isUrineBelow)
       && [dict.match(first), dict.match(name, 'URINE')].some((other) => other && other !== entry && Object.hasOwn(other.codes, unit));
     const isResult = hasNumbers(range.range) || isTiterBound(range.range?.text) || (entry && value?.kind === 'censored' && isAtNames
@@ -584,7 +584,7 @@ export function findResults(lines, dict, { copy = 0, collected: reportDate = lin
     const wraps = heading?.end === i - 1
       && (x > heading.x + SAME_X ? x <= heading.x + WRAP_INDENT : heading.collected && sameX(x, heading.x) && !PANEL.test(text));
     if (!collected && (wraps || sameX(x, heading?.rowX))) {
-      heading.text += ` ${text}`;
+      heading.text += `\n${text}`;
       readSigns(text);
       const joined = parseCollected(heading.text);
       if (joined && joined !== heading.collected) lastDate = heading.collected = joined;

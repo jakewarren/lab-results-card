@@ -14,12 +14,20 @@ const redCells = (text) => normalizeName(text).replace(/\bRED BLOOD CELLS?\b/g, 
 /** Specimens other than blood and urine, as headings and names say them. The words on one line are one specimen. */
 const SPECIMENS = [
   /\b(CSF|CEREBROSPINAL FLUIDS?)\b/,
-  /\b(ORAL FLUIDS?|SALIVA|SALIVARY)\b/,
-  /\bHAIR\b/,
-  /\bNAILS?\b/,
-  /\bASPIRATE\b/,
-  /(?<!\b(ORAL|CEREBROSPINAL) )\bFLUIDS?\b/, // pleural, synovial and so on
-  /\b(STOOL|FECES|FECAL)\b/,
+  /\bSALIVARY\b|\b(ORAL FLUIDS?|SALIVA)$/,
+  /\bHAIR$/,
+  /\bNAILS?$/,
+  /\bASPIRATE$/,
+  /(?<!\b(ORAL|CEREBROSPINAL) )\bFLUIDS?$/, // pleural, synovial and so on
+  /\bFECAL\b|\b(STOOL|FECES)$/,
+];
+/** A heading without what follows a label: that is a note, a name or a date. "Panel: (2) URINALYSIS" is a title. */
+const withoutNotes = (heading) => heading.replace(/(?<!\bpanel):.*/gi, '');
+/** The parts of a heading that may name a specimen. A title has it between commas, in three words at most: "THYROGLOBULIN, FINE NEEDLE ASPIRATE".
+ *  In a note or a clinic's name it is among other words: "no hair or nail products". Only CSF can't be, so it counts anywhere. */
+const specimenParts = (heading) => [
+  ...withoutNotes(heading).split(/[,:\n]|\bw\/|\b(?:with|and reflex|reflex|collected)\b/i).map(normalizeName).filter((part) => part.split(' ').length <= 3),
+  ...normalizeName(heading).match(SPECIMENS[0]) ?? [],
 ];
 /** Antibiotics tested on a germ, and drug panels: from urine or oral fluid, often without saying so. Therapeutic monitoring is about levels in blood. */
 const NOT_DRUG_LEVELS = /\b(CULTURE|SUSCEPTIBILITY|SUSCEPTIBILITIES|MIC|ISOLATE|CONFIRMATION|DRUG SCREEN|(?<!THERAPEUTIC )DRUG MONITORING)\b/;
@@ -43,10 +51,12 @@ export function createDictionary(data) {
     const inContext = (key) => place.includes(key === 'URIN' ? ' URIN' : ` ${key} `);
     // Under a urine heading a bare "CREATININE" is urine: never fall back to the blood test.
     // The same goes for other specimens: "GLUCOSE, CSF" above "GLUCOSE" is not blood glucose.
-    const others = SPECIMENS.filter((s) => s.test(place));
+    const parts = specimenParts(context);
+    const others = SPECIMENS.filter((s) => parts.some((part) => s.test(part)));
+    const isDrugPanel = NOT_DRUG_LEVELS.test(normalizeName(withoutNotes(context)));
     const fits = cands.filter((e) => (!inContext('URIN') || /urine/i.test(e.name))
       && others.every((s) => keys(e).some((k) => s.test(k)))
-      && !(e.category === 'Medications' && NOT_DRUG_LEVELS.test(place)));
+      && !(e.category === 'Medications' && isDrugPanel));
     return fits.find((e) => e.context && inContext(normalizeName(e.context))) ?? fits.find((e) => !e.context) ?? null;
   }
 

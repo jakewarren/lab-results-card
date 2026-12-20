@@ -878,6 +878,14 @@ test('a test name can be a title or have its values on the next line', () => {
   assert.deepEqual(checkReal(HEADER, [...GLUCOSE_43, [480, 'Collected: 02/03/2026']], SODIUM), [['glucose', '88', false], ['sodium', '80', false]]);
 });
 
+test("a title's specimen holds for all its tests, and one in a page header for none", () => {
+  const tests = [[[50, 'GLUCOSE'], [200, '88'], [330, '65-99 mg/dL']], [[50, 'APPEARANCE']], [[50, 'ALBUMIN'], [200, '4.1'], [330, '3.6-5.1 g/dL']]];
+  const found = (...headings) => findResults([HEADER, ...headings.map((h) => [[40, h]]), ...tests].map((cells, i) => L(100 + 12 * i, cells)), realDict)
+    .filter((r) => r.value).map((r) => r.entry?.id ?? null);
+  for (const title of ['CHEMISTRY, PLEURAL FLUID', 'CHEMISTRY, PLEURAL FLUID Collected: 02/03/2026 04:05 PM UTC']) assert.deepEqual(found(title), [null, null], title);
+  for (const note of ['Patient Name: Fluid Street Clinic', 'Fasting: drink fluids as needed']) assert.deepEqual(found(note), ['glucose', 'albumin'], note);
+});
+
 test('a status read as the result of a urine heading leaves urine nearby', () => {
   for (const text of ['IG', 'Corrected', '01']) {
     for (const header of [[HEADER], []]) {

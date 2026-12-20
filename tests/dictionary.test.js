@@ -117,6 +117,29 @@ test('cerebrospinal fluid is CSF, not any fluid', () => {
   assert.equal(d.match('GLUCOSE, CSF', 'PLEURAL FLUID'), null);
 });
 
+test('a title names its specimen between commas, and its date, a reflex or another line may follow', () => matches([
+  ['ALPHA-1-ANTITRYPSIN', 'ALPHA-1-ANTITRYPSIN, FECES, 24-HOUR', null],
+  ['CORTISOL, TOTAL', 'CORTISOL, LC/MS, SALIVA, 2 SAMPLES', null],
+  ['AFP, TUMOR MARKER', 'ALPHA-FETOPROTEIN, AMNIOTIC FLUID AND REFLEX TO ACHE', null],
+  ['GLUCOSE', 'Glucose, Pleural Fluid with Reflex', null],
+  ['GLUCOSE', 'GLUCOSE, PLEURAL FLUID W/REFL CULTURE', null],
+  ['GLUCOSE', 'GLUCOSE, PLEURAL FLUID Collected: 02/03/2026 04:05 PM UTC', null],
+  ['GLUCOSE', 'GLUCOSE, PLEURAL FLUID\nAPPEARANCE', null],
+  ['GLUCOSE', 'Ordered by: Dr. Who\nGLUCOSE, PLEURAL FLUID', null],
+  ['THYROGLOBULIN', 'THYROGLOBULIN, FINE NEEDLE\nASPIRATE', null],
+  ['GLUCOSE', 'Panel: (2) GLUCOSE, PLEURAL FLUID', null],
+  ['GLUCOSE', 'Panel: (2) PLEURAL FLUID', null],
+  ['GLUCOSE', 'FECAL FAT, QUALITATIVE', null],
+  ['GLUCOSE', 'Specimen type: CSF', null],
+]));
+
+test('a specimen or a culture in a note or a page header hides no blood test', () => {
+  for (const note of [
+    'Patient Name: Fluid Street Clinic', 'Fasting: drink fluids as needed', 'Comment: results confirmed by repeat, no hair or nail products',
+    'Lab: Stool and Saliva Specialists, Salt Lake', 'Fluid Street Clinic', 'Drink plenty of fluids', 'Fasting: Yes, no fluids', 'Comment: results confirmed by culture',
+  ]) matches([['GLUCOSE', note, 'glucose'], ['VITAMIN D, 25-OH, TOTAL, IA', note, 'vitamin-d'], ['LITHIUM', note, 'lithium']]);
+});
+
 test('a specimen is a whole word', () => matches([
   ['GLUCOSE', 'SNAIL AND MOHAIR', 'glucose'],
   ['GLUCOSE', 'GLUCOSE TOLERANCE TEST, ORAL', 'glucose'],
