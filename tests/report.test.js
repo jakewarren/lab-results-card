@@ -752,6 +752,20 @@ test('the Instalab layout: a column for the date, the unit in the name, and goal
   const later = parse(table('Inflammation', ['01/20/26'], ['ESR (mm/hr)', '<20', '12']), table('Thyroid', ['01/23/26'], ['TSH (mIU/L)', '0.5 – 2.5', '1.8']));
   assert.deepEqual(later.rows.map((r) => [r.entry.id, r.collected]), [['sedimentation-rate', null], ['tsh', '2026-01-23']]);
 
+  // The table ends with its page, unless its header is printed again, and where another table starts.
+  const esr = table('Inflammation', ['01/20/26'], ['ESR (mm/hr)', '<20', '12']);
+  const own = [HEADER, [[30, 'COMPREHENSIVE METABOLIC PANEL']], GLUCOSE, [[40, 'TSH'], [200, '2.1'], [330, '0.40-4.50 mIU/L']]];
+  const ids = (rows) => rows.map((r) => [r.entry?.id, r.value?.text, r.issues.join()]);
+  const both = [['sedimentation-rate', '12', ''], ['glucose', '88', ''], ['tsh', '2.1', '']];
+  assert.deepEqual(ids(runChecks(parse(esr, own))), both, 'on the same page');
+  const next = (...lines) => read([...page(1, ...cover), ...page(2, ...esr), ...page(3, ...lines)]);
+  const appended = next([[10, 'Patient: JANE DOE'], [200, 'DOB: 02/03/1985'], [400, 'Collected: 01/20/2026']], ...own);
+  assert.deepEqual([ids(runChecks(appended)), appended.otherReports], [both, 0], 'on the next page');
+  const other = next([[10, 'Patient: JOHN ROE'], [200, 'DOB: 05/06/1970'], [400, 'Collected: 01/20/2026']], ...own);
+  assert.equal(other.otherReports, 1, 'another person on the next page');
+  const goesOn = next(esr[2], [[40, 'HLA-B27 Antigen'], right(378, 'Negative'), right(571, 'Positive')]);
+  assert.deepEqual(ids(runChecks(goesOn)), [['sedimentation-rate', '12', ''], ['hla-b27', 'Positive', '']], 'with its header again');
+
   // With several dates, no value is taken for the current one.
   const several = runChecks(parse(table('Inflammation', ['01/20/26', '10/20/25'], ['HLA-B27 Antigen', 'Negative', 'Positive', 'Positive'], ['ESR (mm/hr)', '<20', '12', '9'])));
   assert.equal(several.length, 2);

@@ -1,3 +1,4 @@
+import { isOtherTable, readColumns } from './results.js';
 import { normalizeUnit, UCUM_UNITS } from './values.js';
 
 /** @typedef {import('./lines.js').Line} Line */
@@ -27,6 +28,8 @@ export function readGoalTables(lines) {
       const text = `${title} Collected: ${day}20${year}`;
       return [{ ...line, text, cells: [{ ...name, text }] }, { ...line, cells: [name, { ...dates[0], x: label.x2, text: 'Value' }] }];
     }
+    // Another report may follow: on a new page, the table only goes on below its header.
+    if (line.page !== lines[i - 1]?.page || readColumns(line) || isOtherTable(line)) goal = null;
     if (!goal || line.cells.length < 2) return [line];
     const values = line.cells.filter((c) => c.x >= goal.x2).map((c) => ({ ...c, text: c.text.replace(/(^|\s)[HL](?=\s|$)/g, '').trim() })).filter((c) => c.text);
     // Any other cell left of the values is a part of the name.
