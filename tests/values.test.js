@@ -75,6 +75,8 @@ test('normalizeUnit', () => {
     'x10E3/uL': '10*3/uL', 'K/uL': '10*3/uL', 'x10E6/uL': '10*6/uL', 'M/uL': '10*6/uL',
     'NEG AI': '{AI}', NEG: '', uM: 'umol/L', 'nmol/min/mL': 'nmol/min/mL', 'mOsm/kg': 'mosm/kg', 'mcg/g creat': 'ug/g{creat}', '% baseline': '%',
     sec: 's', seconds: 's', 'ng/L': 'ng/L', 'ng/mL/h': 'ng/mL/h', 'ng/mL/hr': 'ng/mL/h', 'ng/mL RBC': 'ng/mL{RBCs}', '/100 WBC': '/100{WBCs}',
+    'copies/mL': '{copies}/mL', 'Copies/mL': '{copies}/mL', 'log copies/mL': '{Log_copies}/mL', 'Log Copies/mL': '{Log_copies}/mL', 'log10 copies/mL': '{Log_copies}/mL',
+    'log IU/mL': '{Log_IU}/mL', 'Log IU/mL': '{Log_IU}/mL', 'log10 IU/mL': '{Log_IU}/mL', 'RU/mL': "[arb'U]/mL",
     'mg/L FEU': 'mg/L{FEU}', 'mcg/mL FEU': 'ug/mL{FEU}', 'ug/mL FEU': 'ug/mL{FEU}', 'ng/mL FEU': 'ng/mL{FEU}', 'ng/mL DDU': 'ng/mL{DDU}',
   };
   for (const [k, v] of Object.entries(cases)) assert.equal(normalizeUnit(k), v, k);

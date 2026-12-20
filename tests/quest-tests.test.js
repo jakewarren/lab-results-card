@@ -5,7 +5,8 @@ import { createDictionary } from '../site/lib/dictionary.js';
 import { normalizeUnit } from '../site/lib/values.js';
 
 const load = () => JSON.parse(readFileSync(new URL('../site/data/dictionary.json', import.meta.url), 'utf8'));
-const codeFor = (entry, unit) => entry.codes[unit] ?? entry.codes[Object.keys(entry.codes)[0]];
+// Only a line without a unit takes the default code: a printed unit must have a code of its own.
+const codeFor = (entry, unit) => entry.codes[unit] ?? (unit === '' ? entry.codes[Object.keys(entry.codes)[0]] : undefined);
 
 /** Names as Quest prints them: [name, heading, unit, LOINC]. Each group is added by its own task. */
 const QUEST_TESTS = {
@@ -205,6 +206,195 @@ const QUEST_TESTS = {
     ['MOSQUITO (I71) IGE', 'IGE', 'kU/L', '6177-0'],
     ['MOSQUITO', 'IGE', 'kU/L', '6177-0'],
   ],
+  'Infections and immunity': [
+    ['MEASLES ANTIBODY (IGG), IMMUNE STATUS', '', 'AU/mL', '7962-4'],
+    ['MEASLES ANTIBODY (IGG)', '', 'AU/mL', '7962-4'],
+    ['MEASLES IGG', '', 'AU/mL', '7962-4'],
+    ['MEASLES IGG ANTIBODY', '', 'AU/mL', '7962-4'],
+    ['MUMPS VIRUS ANTIBODY (IGG), IMMUNE STATUS', '', 'AU/mL', '25418-5'],
+    ['MUMPS VIRUS ANTIBODY (IGG)', '', 'AU/mL', '25418-5'],
+    ['MUMPS IGG', '', 'AU/mL', '25418-5'],
+    ['MUMPS VIRUS IGG', '', 'AU/mL', '25418-5'],
+    ['MUMPS VIRUS ANTIBODY (IGG), IMMUNE STATUS', '', 'index', '25418-5'],
+    ['RUBELLA ANTIBODY (IGG), IMMUNE STATUS', '', 'IU/mL', '8014-3'],
+    ['RUBELLA ANTIBODY (IGG)', '', 'IU/mL', '8014-3'],
+    ['RUBELLA IGG', '', 'IU/mL', '8014-3'],
+    ['RUBELLA IGG ANTIBODY', '', 'IU/mL', '8014-3'],
+    ['RUBELLA ANTIBODY (IGG), IMMUNE STATUS', '', 'index', '5334-8'],
+    ['VARICELLA-ZOSTER VIRUS ANTIBODY (IGG)', '', 'index', '5403-1'],
+    ['VARICELLA ZOSTER VIRUS IGG', '', 'index', '5403-1'],
+    ['VARICELLA IGG ANTIBODY', '', 'index', '5403-1'],
+    ['VZV IGG', '', 'index', '5403-1'],
+    ['HEPATITIS B SURFACE ANTIBODY IMMUNITY, QUANTITATIVE', '', 'mIU/mL', '5193-8'],
+    ['HEPATITIS B SURFACE ANTIBODY IMMUNITY', '', 'mIU/mL', '5193-8'],
+    ['HEPATITIS B SURFACE ANTIBODY, QUANTITATIVE', '', 'mIU/mL', '5193-8'],
+    ['HEPATITIS B CORE ANTIBODY (IGM)', '', '', '24113-3'],
+    ['HEPATITIS B CORE ANTIBODY, IGM', '', '', '24113-3'],
+    ['HEPATITIS B CORE IGM ANTIBODY', '', '', '24113-3'],
+    ['HEPATITIS B CORE AB, IGM', '', '', '24113-3'],
+    ['HEPATITIS BE ANTIGEN', '', '', '13954-3'],
+    ['HEPATITIS B E ANTIGEN', '', '', '13954-3'],
+    ['HBE ANTIGEN', '', '', '13954-3'],
+    ['HBEAG', '', '', '13954-3'],
+    ['HEPATITIS BE ANTIBODY', '', '', '13953-5'],
+    ['HEPATITIS B E ANTIBODY', '', '', '13953-5'],
+    ['HBE ANTIBODY', '', '', '13953-5'],
+    ['HBEAB', '', '', '13953-5'],
+    ['HEPATITIS B VIRUS DNA, QUANTITATIVE, REAL-TIME PCR', '', 'IU/mL', '42595-9'],
+    ['HEPATITIS B VIRUS DNA, QUANTITATIVE', '', 'IU/mL', '42595-9'],
+    ['HEPATITIS B VIRUS DNA', '', 'IU/mL', '42595-9'],
+    ['HBV DNA, QUANTITATIVE', '', 'IU/mL', '42595-9'],
+    ['HEPATITIS B VIRUS DNA, QUANTITATIVE, REAL-TIME PCR', '', 'log IU/mL', '48398-2'],
+    ['HEPATITIS C VIRAL RNA, QUANTITATIVE, REAL-TIME PCR', '', 'IU/mL', '11011-4'],
+    ['HEPATITIS C VIRUS RNA, QUANTITATIVE', '', 'IU/mL', '11011-4'],
+    ['HEPATITIS C VIRAL RNA', '', 'IU/mL', '11011-4'],
+    ['HCV RNA, QUANTITATIVE', '', 'IU/mL', '11011-4'],
+    ['HEPATITIS C VIRAL RNA, QUANTITATIVE, REAL-TIME PCR', '', 'log IU/mL', '38180-6'],
+    ['HIV-1 RNA, QUANTITATIVE, REAL-TIME PCR', '', 'copies/mL', '20447-9'],
+    ['HIV-1 RNA, QUANTITATIVE', '', 'copies/mL', '20447-9'],
+    ['HIV-1 RNA', '', 'copies/mL', '20447-9'],
+    ['HIV-1 RNA, QUANTITATIVE, REAL-TIME PCR', '', 'log copies/mL', '29541-0'],
+    ['TREPONEMA PALLIDUM ANTIBODY, IMMUNOASSAY', '', '', '24110-9'],
+    ['T. PALLIDUM ANTIBODY, IMMUNOASSAY', '', '', '24110-9'],
+    ['TREPONEMA PALLIDUM AB, IMMUNOASSAY', '', '', '24110-9'],
+    ['TREPONEMA PALLIDUM ANTIBODY, PARTICLE AGGLUTINATION', '', '', '24312-1'],
+    ['TREPONEMA PALLIDUM AB BY TP-PA', '', '', '24312-1'],
+    ['T. PALLIDUM ANTIBODY, TP-PA', '', '', '24312-1'],
+    ['TP-PA', '', '', '24312-1'],
+    ['PARVOVIRUS B19 ANTIBODY (IGG)', '', 'index', '5273-8'],
+    ['PARVOVIRUS B19 IGG', '', 'index', '5273-8'],
+    ['PARVOVIRUS B19 IGG ANTIBODY', '', 'index', '5273-8'],
+    ['PARVOVIRUS B19 ANTIBODY, IGG', '', 'index', '5273-8'],
+    ['PARVOVIRUS B19 ANTIBODY (IGM)', '', 'index', '5274-6'],
+    ['PARVOVIRUS B19 IGM', '', 'index', '5274-6'],
+    ['PARVOVIRUS B19 IGM ANTIBODY', '', 'index', '5274-6'],
+    ['PARVOVIRUS B19 ANTIBODY, IGM', '', 'index', '5274-6'],
+    ['TOXOPLASMA ANTIBODY (IGG)', '', 'IU/mL', '8039-0'],
+    ['TOXOPLASMA IGG', '', 'IU/mL', '8039-0'],
+    ['TOXOPLASMA GONDII ANTIBODY, IGG', '', 'IU/mL', '8039-0'],
+    ['TOXOPLASMA GONDII IGG', '', 'IU/mL', '8039-0'],
+    ['TOXOPLASMA ANTIBODY (IGM)', '', 'AU/mL', '8040-8'],
+    ['TOXOPLASMA IGM', '', 'AU/mL', '8040-8'],
+    ['TOXOPLASMA GONDII ANTIBODY, IGM', '', 'AU/mL', '8040-8'],
+    ['TOXOPLASMA GONDII IGM', '', 'AU/mL', '8040-8'],
+    ['MYCOPLASMA PNEUMONIAE ANTIBODY (IGG)', '', 'U/mL', '5255-5'],
+    ['MYCOPLASMA PNEUMONIAE IGG', '', 'U/mL', '5255-5'],
+    ['M. PNEUMONIAE IGG', '', 'U/mL', '5255-5'],
+    ['MYCOPLASMA PNEUMONIAE ANTIBODY, IGG', '', 'U/mL', '5255-5'],
+    ['MYCOPLASMA PNEUMONIAE ANTIBODY (IGG)', '', 'index', '5255-5'],
+    ['MYCOPLASMA PNEUMONIAE ANTIBODY (IGM)', '', 'U/mL', '5256-3'],
+    ['MYCOPLASMA PNEUMONIAE IGM', '', 'U/mL', '5256-3'],
+    ['M. PNEUMONIAE IGM', '', 'U/mL', '5256-3'],
+    ['MYCOPLASMA PNEUMONIAE ANTIBODY, IGM', '', 'U/mL', '5256-3'],
+    ['MYCOPLASMA PNEUMONIAE ANTIBODY (IGM)', '', 'index', '5256-3'],
+    ['WEST NILE VIRUS ANTIBODY (IGG)', '', 'index', '38997-3'],
+    ['WEST NILE VIRUS IGG ANTIBODY', '', 'index', '38997-3'],
+    ['WEST NILE VIRUS IGG', '', 'index', '38997-3'],
+    ['WEST NILE VIRUS ANTIBODY, IGG', '', 'index', '38997-3'],
+    ['WEST NILE VIRUS ANTIBODY (IGM)', '', 'index', '38166-5'],
+    ['WEST NILE VIRUS IGM ANTIBODY', '', 'index', '38166-5'],
+    ['WEST NILE VIRUS IGM', '', 'index', '38166-5'],
+    ['WEST NILE VIRUS ANTIBODY, IGM', '', 'index', '38166-5'],
+    ['HELICOBACTER PYLORI, UREA BREATH TEST', '', '', '29891-9'],
+    ['H. PYLORI, UREA BREATH TEST', '', '', '29891-9'],
+    ['HELICOBACTER PYLORI BREATH TEST', '', '', '29891-9'],
+    ['H. PYLORI BREATH TEST', '', '', '29891-9'],
+    ['SARS-COV-2 RNA (COVID-19), QUALITATIVE NAAT', '', '', '94500-6'],
+    ['SARS-COV-2 RNA, QUALITATIVE NAAT', '', '', '94500-6'],
+    ['SARS-COV-2 RNA', '', '', '94500-6'],
+    ['SARS-COV-2 TOTAL ANTIBODY, SPIKE, SEMI-QUANTITATIVE', '', 'U/mL', '94769-7'],
+    ['SARS-COV-2 ANTIBODY, SPIKE, SEMI-QUANTITATIVE', '', 'U/mL', '94769-7'],
+    ['SARS-COV-2 SPIKE TOTAL ANTIBODY', '', 'U/mL', '94769-7'],
+    ['HETEROPHILE, MONO SCREEN', '', '', '6425-3'],
+    ['HETEROPHILE ANTIBODY', '', '', '6425-3'],
+    ['MONO SCREEN', '', '', '6425-3'],
+    ['DNASE-B ANTIBODY', '', 'U/mL', '5133-4'],
+    ['ANTI-DNASE B', '', 'U/mL', '5133-4'],
+    ['DEOXYRIBONUCLEASE B ANTIBODY', '', 'U/mL', '5133-4'],
+    ['CYTOMEGALOVIRUS DNA, QUANTITATIVE REAL-TIME PCR, PLASMA', '', 'IU/mL', '72493-0'],
+    ['CYTOMEGALOVIRUS DNA, QUANTITATIVE REAL-TIME PCR', '', 'IU/mL', '72493-0'],
+    ['CYTOMEGALOVIRUS DNA, QUANTITATIVE', '', 'IU/mL', '72493-0'],
+    ['CMV DNA, QUANTITATIVE', '', 'IU/mL', '72493-0'],
+    ['CYTOMEGALOVIRUS DNA, QUANTITATIVE REAL-TIME PCR, PLASMA', '', 'log IU/mL', '72494-8'],
+    ['EPSTEIN-BARR VIRUS DNA, QUANTITATIVE, REAL-TIME PCR, PLASMA', '', 'IU/mL', '43730-1'],
+    ['EPSTEIN-BARR VIRUS DNA, QUANTITATIVE, REAL-TIME PCR', '', 'IU/mL', '43730-1'],
+    ['EPSTEIN-BARR VIRUS DNA, QUANTITATIVE', '', 'IU/mL', '43730-1'],
+    ['EBV DNA, QUANTITATIVE', '', 'IU/mL', '43730-1'],
+    ['EPSTEIN-BARR VIRUS DNA, QUANTITATIVE, REAL-TIME PCR, PLASMA', '', 'log IU/mL', '108213-0'],
+    ['EPSTEIN-BARR VIRUS DNA, QUANTITATIVE, REAL-TIME PCR, PLASMA', '', 'copies/mL', '47982-4'],
+    ['MYCOPLASMA GENITALIUM, RRNA, TMA', '', '', '100706-1'],
+    ['MYCOPLASMA GENITALIUM RRNA', '', '', '100706-1'],
+    ['MYCOPLASMA GENITALIUM, TMA', '', '', '100706-1'],
+    ['HPV MRNA E6/E7', '', '', '69002-4'],
+    ['HPV E6/E7 MRNA', '', '', '69002-4'],
+    ['HUMAN PAPILLOMAVIRUS MRNA E6/E7', '', '', '69002-4'],
+    ['TETANUS ANTITOXOID', '', 'IU/mL', '53935-3'],
+    ['TETANUS TOXOID ANTIBODY', '', 'IU/mL', '53935-3'],
+    ['TETANUS ANTIBODY', '', 'IU/mL', '53935-3'],
+    ['DIPHTHERIA ANTITOXOID', '', 'IU/mL', '13227-4'],
+    ['DIPHTHERIA TOXOID ANTIBODY', '', 'IU/mL', '13227-4'],
+    ['DIPHTHERIA ANTIBODY', '', 'IU/mL', '13227-4'],
+  ],
+  'Autoimmunity': [
+    ['DNA (DS) ANTIBODY', '', 'IU/mL', '5130-0'],
+    ['DSDNA ANTIBODY', '', 'IU/mL', '5130-0'],
+    ['DOUBLE STRANDED DNA ANTIBODY', '', 'IU/mL', '5130-0'],
+    ['ACTIN (SMOOTH MUSCLE) ANTIBODY (IGG)', '', 'Units', '44706-0'],
+    ['ACTIN (SMOOTH MUSCLE) ANTIBODY', '', 'Units', '44706-0'],
+    ['F-ACTIN ANTIBODY (IGG)', '', 'Units', '44706-0'],
+    ['MITOCHONDRIA M2 ANTIBODY (IGG), EIA', '', 'Units', '14251-3'],
+    ['MITOCHONDRIA M2 ANTIBODY (IGG)', '', 'Units', '14251-3'],
+    ['MITOCHONDRIAL M2 ANTIBODY (IGG)', '', 'Units', '14251-3'],
+    ['MITOCHONDRIAL (M2) ANTIBODY (IGG)', '', 'Units', '14251-3'],
+    ['MYELOPEROXIDASE ANTIBODY (MPO)', '', 'AU/mL', '6969-0'],
+    ['MYELOPEROXIDASE ANTIBODY', '', 'AU/mL', '6969-0'],
+    ['MPO ANTIBODY', '', 'AU/mL', '6969-0'],
+    ['MYELOPEROXIDASE ANTIBODY (MPO)', '', 'AI', '6969-0'],
+    ['PROTEINASE-3 ANTIBODY', '', 'AU/mL', '6968-2'],
+    ['PR3 ANTIBODY', '', 'AU/mL', '6968-2'],
+    ['PR-3 ANTIBODY', '', 'AU/mL', '6968-2'],
+    ['SERINE PROTEINASE 3 ANTIBODY', '', 'AU/mL', '6968-2'],
+    ['PROTEINASE-3 ANTIBODY', '', 'AI', '6968-2'],
+    ['LIVER KIDNEY MICROSOMAL (LKM-1) ANTIBODY (IGG)', '', 'AU/mL', '47318-1'],
+    ['LIVER KIDNEY MICROSOMAL (LKM-1) ANTIBODY', '', 'AU/mL', '47318-1'],
+    ['LKM-1 ANTIBODY (IGG)', '', 'AU/mL', '47318-1'],
+    ['LKM-1 ANTIBODY', '', 'AU/mL', '47318-1'],
+    ['LIVER KIDNEY MICROSOMAL (LKM-1) ANTIBODY (IGG)', '', 'Units', '47318-1'],
+    ['GLOMERULAR BASEMENT MEMBRANE ANTIBODY (IGG)', '', 'AU/mL', '31406-2'],
+    ['GLOMERULAR BASEMENT MEMBRANE ANTIBODY', '', 'AU/mL', '31406-2'],
+    ['GBM ANTIBODY (IGG)', '', 'AU/mL', '31406-2'],
+    ['GBM ANTIBODY', '', 'AU/mL', '31406-2'],
+    ['GLOMERULAR BASEMENT MEMBRANE ANTIBODY (IGG)', '', 'AI', '31406-2'],
+    ['INTRINSIC FACTOR BLOCKING ANTIBODY', '', '', '31444-3'],
+    ['IF BLOCKING ANTIBODY', '', '', '31444-3'],
+    ['GLUTAMIC ACID DECARBOXYLASE-65 ANTIBODY', '', 'IU/mL', '56540-8'],
+    ['GAD-65 ANTIBODY', '', 'IU/mL', '56540-8'],
+    ['GAD65 ANTIBODY', '', 'IU/mL', '56540-8'],
+    ['GLUTAMIC ACID DECARBOXYLASE ANTIBODY', '', 'IU/mL', '56540-8'],
+    ['IA-2 ANTIBODY', '', 'U/mL', '56718-0'],
+    ['IA-2 AUTOANTIBODY', '', 'U/mL', '56718-0'],
+    ['ISLET ANTIGEN 2 ANTIBODY', '', 'U/mL', '56718-0'],
+    ['ZINC TRANSPORTER 8 (ZNT8) ANTIBODY', '', 'U/mL', '76651-9'],
+    ['ZINC TRANSPORTER 8 ANTIBODY', '', 'U/mL', '76651-9'],
+    ['ZNT8 ANTIBODY', '', 'U/mL', '76651-9'],
+    ['INSULIN AUTOANTIBODY', '', 'U/mL', '56546-5'],
+    ['INSULIN ANTIBODY', '', 'U/mL', '56546-5'],
+    ['ACETYLCHOLINE RECEPTOR BINDING ANTIBODY', '', 'nmol/L', '11034-6'],
+    ['ACHR BINDING ANTIBODY', '', 'nmol/L', '11034-6'],
+    ['ACETYLCHOLINE RECEPTOR (ACHR) BINDING ANTIBODY', '', 'nmol/L', '11034-6'],
+    ['AQUAPORIN-4 (AQP4) ANTIBODY (NMO-IGG), ELISA', '', 'U/mL', '68548-7'],
+    ['AQUAPORIN-4 ANTIBODY (NMO-IGG), ELISA', '', 'U/mL', '68548-7'],
+    ['AQP4 ANTIBODY (NMO-IGG), ELISA', '', 'U/mL', '68548-7'],
+    ['AQP4 ANTIBODY, ELISA', '', 'U/mL', '68548-7'],
+    ['HMGCR ANTIBODY (IGG)', '', 'Units', '93493-5'],
+    ['3-HYDROXY-3-METHYLGLUTARYL-COENZYME A REDUCTASE (HMGCR) ANTIBODY (IGG)', '', 'Units', '93493-5'],
+    ['HMGCR ANTIBODY', '', 'Units', '93493-5'],
+    ['PHOSPHOLIPASE A2 RECEPTOR (PLA2R) ANTIBODY, ELISA', '', 'RU/mL', '73737-9'],
+    ['PHOSPHOLIPASE A2 RECEPTOR ANTIBODY, ELISA', '', 'RU/mL', '73737-9'],
+    ['PLA2R ANTIBODY, ELISA', '', 'RU/mL', '73737-9'],
+    ['14-3-3 ETA PROTEIN', '', 'ng/mL', '75880-5'],
+    ['14-3-3 ETA', '', 'ng/mL', '75880-5'],
+  ],
 };
 
 /** The entries exist and no two share a code: look-alikes keep codes of their own. */
@@ -212,7 +402,8 @@ function differ(...ids) {
   const tests = load().tests;
   const entries = ids.map((id) => tests.find((e) => e.id === id));
   entries.forEach((e, i) => assert.ok(e, ids[i]));
-  const codes = entries.flatMap((e) => Object.values(e.codes));
+  // One entry may print one code under several units.
+  const codes = entries.flatMap((e) => [...new Set(Object.values(e.codes))]);
   assert.equal(new Set(codes).size, codes.length, ids.join(', '));
 }
 
@@ -254,4 +445,24 @@ test('new allergens match only as IgE', () => {
 test('the class of an allergy result is not a test', () => {
   const dict = createDictionary(load());
   for (const heading of ['', 'BARLEY (F6) IGE', 'ALLERGEN SPECIFIC IGE PANEL']) assert.equal(dict.match('CLASS', heading), null);
+});
+
+test('infections: look-alikes have codes of their own', () => {
+  differ('hepatitis-b-surface-antibody', 'hepatitis-b-surface-antibody-quantitative');
+  differ('hepatitis-b-core-antibody', 'hepatitis-b-core-antibody-igm');
+  differ('hepatitis-be-antigen', 'hepatitis-be-antibody', 'hepatitis-b-surface-antigen');
+  differ('parvovirus-b19-igg-antibody', 'parvovirus-b19-igm-antibody');
+  differ('toxoplasma-igg-antibody', 'toxoplasma-igm-antibody');
+  differ('mycoplasma-pneumoniae-igg-antibody', 'mycoplasma-pneumoniae-igm-antibody');
+  differ('west-nile-virus-igg-antibody', 'west-nile-virus-igm-antibody');
+});
+
+test('a viral load in words keeps its code', () => {
+  const entries = load().tests;
+  for (const id of ['hiv-1-viral-load', 'hepatitis-b-viral-load', 'hepatitis-c-viral-load', 'cmv-viral-load', 'ebv-viral-load']) {
+    const { codes } = entries.find((e) => e.id === id);
+    const [unit] = Object.keys(codes);
+    assert.notEqual(unit, '', id);
+    assert.equal(codes[''], codes[unit], id);
+  }
 });
