@@ -523,6 +523,128 @@ const QUEST_TESTS = {
     ['C1 ESTERASE INHIBITOR, PROTEIN', '', 'mg/dL', '4477-6'],
     ['C1 INHIBITOR PROTEIN', '', 'mg/dL', '4477-6'],
   ],
+  'Hormones and metabolism': [
+    ['T3, REVERSE, LC/MS/MS', '', 'ng/dL', '3052-8'],
+    ['T3, REVERSE', '', 'ng/dL', '3052-8'],
+    ['REVERSE T3', '', 'ng/dL', '3052-8'],
+    ['T3, REVERSE, LC/MS/MS', '', 'pg/mL', '3052-8'],
+    ['THYROGLOBULIN, LC/MS/MS', '', 'ng/mL', '3013-0'],
+    ['THYROGLOBULIN', '', 'ng/mL', '3013-0'],
+    ['GROWTH HORMONE (GH)', '', 'ng/mL', '2963-7'],
+    ['GROWTH HORMONE', '', 'ng/mL', '2963-7'],
+    ['IGF BINDING PROTEIN-3 (IGFBP-3)', '', 'mg/L', '2483-6'],
+    ['IGF BINDING PROTEIN 3', '', 'mg/L', '2483-6'],
+    ['IGFBP-3', '', 'mg/L', '2483-6'],
+    ['IGF BINDING PROTEIN-3 (IGFBP-3)', '', 'ng/mL', '2483-6'],
+    ['GASTRIN', '', 'pg/mL', '2333-3'],
+    ['ESTRONE', '', 'pg/mL', '2258-2'],
+    ['ESTRIOL, SERUM', '', 'ng/mL', '2251-7'],
+    ['DHEA, (DEHYDROEPIANDROSTERONE), UNCONJUGATED', '', 'ng/dL', '2196-4'],
+    ['DHEA, UNCONJUGATED', '', 'ng/dL', '2196-4'],
+    ['DEHYDROEPIANDROSTERONE, UNCONJUGATED', '', 'ng/dL', '2196-4'],
+    ['DHEA, (DEHYDROEPIANDROSTERONE), UNCONJUGATED', '', 'ng/mL', '2196-4'],
+    ['PREGNENOLONE, LC/MS', '', 'ng/dL', '2837-3'],
+    ['PREGNENOLONE', '', 'ng/dL', '2837-3'],
+    ['INHIBIN B', '', 'pg/mL', '34319-4'],
+    ['PROINSULIN', '', 'pmol/L', '27882-0'],
+    ['GLUCAGON', '', 'pg/mL', '2338-2'],
+    ['FRUCTOSAMINE', '', 'umol/L', '15069-8'],
+    ['1,5-ANHYDROGLUCITOL (1,5-AG), INTERMEDIATE GLYCEMIC CONTROL', '', 'mcg/mL', '53835-5'],
+    ['1,5-ANHYDROGLUCITOL', '', 'mcg/mL', '53835-5'],
+    ['1,5-AG', '', 'mcg/mL', '53835-5'],
+    ['BETA-HYDROXYBUTYRATE', '', 'mmol/L', '6873-4'],
+    ['BETA-HYDROXYBUTYRIC ACID', '', 'mmol/L', '6873-4'],
+    ['BETA-HYDROXYBUTYRATE', '', 'mg/dL', '29512-1'],
+    ['OSTEOCALCIN, N-MID', '', 'ng/mL', '2697-1'],
+    ['OSTEOCALCIN', '', 'ng/mL', '2697-1'],
+    ['COLLAGEN TYPE I C-TELOPEPTIDE (CTX)', '', 'pg/mL', '41171-0'],
+    ['C-TELOPEPTIDE (CTX)', '', 'pg/mL', '41171-0'],
+    ['PROCOLLAGEN TYPE I INTACT N TERMINAL PROPEPTIDE', '', 'mcg/L', '47255-5'],
+    ['P1NP', '', 'mcg/L', '47255-5'],
+    ['PROCOLLAGEN TYPE I INTACT N TERMINAL PROPEPTIDE', '', 'ng/mL', '47255-5'],
+    ['SEROTONIN, SERUM', '', 'ng/mL', '27057-9'],
+    ['SEROTONIN', '', 'ng/mL', '27057-9'],
+    ['EPINEPHRINE, PLASMA', '', 'pg/mL', '2230-1'],
+    ['NOREPINEPHRINE, PLASMA', '', 'pg/mL', '2666-6'],
+    ['DOPAMINE, PLASMA', '', 'pg/mL', '2216-0'],
+  ],
+  'Inflammation, liver and cancer markers': [
+    ['INTERLEUKIN-6 (IL-6), SERUM', '', 'pg/mL', '26881-3'],
+    ['INTERLEUKIN-6', '', 'pg/mL', '26881-3'],
+    ['IL-6', '', 'pg/mL', '26881-3'],
+    ['IL-6, SERUM', '', 'pg/mL', '26881-3'],
+    ['TUMOR NECROSIS FACTOR-ALPHA, HIGHLY SENSITIVE', '', 'pg/mL', '3074-2'],
+    ['TUMOR NECROSIS FACTOR-ALPHA', '', 'pg/mL', '3074-2'],
+    ['TNF-ALPHA', '', 'pg/mL', '3074-2'],
+    ['TNF ALPHA, HIGHLY SENSITIVE', '', 'pg/mL', '3074-2'],
+    ['TRYPTASE', '', 'mcg/L', '21582-2'],
+    ['PROCALCITONIN', '', 'ng/mL', '33959-8'],
+    ['ANGIOTENSIN CONVERTING ENZYME', '', 'U/L', '2742-5'],
+    ['ANGIOTENSIN-1-CONVERTING ENZYME', '', 'U/L', '2742-5'],
+    ['ACE', '', 'U/L', '2742-5'],
+    ['ALDOLASE', '', 'U/L', '1761-6'],
+    ['CHOLINESTERASE, SERUM', '', 'U/L', '2098-2'],
+    ['SERUM CHOLINESTERASE', '', 'U/L', '2098-2'],
+    ['PSEUDOCHOLINESTERASE', '', 'U/L', '2098-2'],
+    ['BILE ACIDS, TOTAL, PREGNANCY, ENZYMATIC', '', 'umol/L', '14628-2'],
+    ['BILE ACIDS, TOTAL, PREGNANCY', '', 'umol/L', '14628-2'],
+    ['ENHANCED LIVER FIBROSIS (ELF) SCORE', '', '', '88055-9'],
+    ['ELF SCORE', '', '', '88055-9'],
+    ['ENHANCED LIVER FIBROSIS SCORE', '', '', '88055-9'],
+    ['CA 15-3', '', 'U/mL', '6875-9'],
+    ['CANCER ANTIGEN 15-3', '', 'U/mL', '6875-9'],
+    ['CA 27.29', '', 'U/mL', '17842-6'],
+    ['CANCER ANTIGEN 27.29', '', 'U/mL', '17842-6'],
+    ['CA27.29', '', 'U/mL', '17842-6'],
+    ['HE4, OVARIAN CANCER MONITORING', '', 'pmol/L', '55180-4'],
+    ['HE4', '', 'pmol/L', '55180-4'],
+    ['HUMAN EPIDIDYMIS PROTEIN 4', '', 'pmol/L', '55180-4'],
+    ['CHROMOGRANIN A, LC/MS/MS', '', 'ng/mL', '9811-1'],
+    ['CHROMOGRANIN A', '', 'ng/mL', '9811-1'],
+    ['NEURON SPECIFIC ENOLASE (NSE), SERUM', '', 'ng/mL', '15060-7'],
+    ['NEURON SPECIFIC ENOLASE', '', 'ng/mL', '15060-7'],
+    ['NSE', '', 'ng/mL', '15060-7'],
+  ],
+  'Urine, stool and saliva': [
+    ['CREATININE, RANDOM URINE', '', 'mg/dL', '2161-8'],
+    ['ALBUMIN, URINE', '', 'mg/dL', '14957-5'],
+    ['ALBUMIN, RANDOM URINE', '', 'mg/dL', '14957-5'],
+    ['ALBUMIN/CREATININE RATIO, RANDOM URINE', '', 'mg/g creat', '9318-7'],
+    ['ALBUMIN/CREATININE RATIO, URINE', '', 'mg/g creat', '9318-7'],
+    ['PROTEIN, TOTAL, URINE', '', 'mg/dL', '35663-4'],
+    ['PROTEIN, TOTAL, RANDOM URINE', '', 'mg/dL', '35663-4'],
+    ['TOTAL PROTEIN, RANDOM URINE', '', 'mg/dL', '35663-4'],
+    ['PROTEIN/CREATININE RATIO, RANDOM URINE', '', 'mg/g creat', '2890-2'],
+    ['PROTEIN/CREATININE RATIO, URINE', '', 'mg/g creat', '2890-2'],
+    ['CALPROTECTIN, STOOL', '', 'mcg/g', '38445-3'],
+    ['CALPROTECTIN, FECAL', '', 'mcg/g', '38445-3'],
+    ['FECAL CALPROTECTIN', '', 'mcg/g', '38445-3'],
+    ['FECAL GLOBIN BY IMMUNOCHEMISTRY (INSURE)', '', '', '2335-8'],
+    ['FECAL GLOBIN BY IMMUNOCHEMISTRY', '', '', '2335-8'],
+    ['FECAL GLOBIN', '', '', '2335-8'],
+    ['PANCREATIC ELASTASE-1', '', 'mcg/g', '25907-7'],
+    ['PANCREATIC ELASTASE', '', 'mcg/g', '25907-7'],
+    ['FECAL ELASTASE', '', 'mcg/g', '25907-7'],
+    ['ELASTASE-1, FECAL', '', 'mcg/g', '25907-7'],
+    ['HELICOBACTER PYLORI ANTIGEN, EIA, STOOL', '', '', '17780-8'],
+    ['HELICOBACTER PYLORI ANTIGEN, STOOL', '', '', '17780-8'],
+    ['H. PYLORI ANTIGEN, STOOL', '', '', '17780-8'],
+    ['GIARDIA ANTIGEN, EIA, STOOL', '', '', '6412-1'],
+    ['GIARDIA ANTIGEN, STOOL', '', '', '6412-1'],
+    ['CORTISOL, LC/MS, SALIVA', '', 'mcg/dL', '2142-8'],
+    ['CORTISOL, SALIVA', '', 'mcg/dL', '2142-8'],
+    ['CORTISOL, SALIVARY', '', 'mcg/dL', '2142-8'],
+    ['SALIVARY CORTISOL', '', 'mcg/dL', '2142-8'],
+    ['CITRIC ACID, URINE', '', 'mg/L', '2128-7'],
+    ['CITRIC ACID, RANDOM URINE', '', 'mg/L', '2128-7'],
+    ['CITRIC ACID, URINE', '', 'mg/dL', '2128-7'],
+    ['CITRIC ACID/CREATININE RATIO, URINE', '', 'mg/g creat', '51792-0'],
+    ['CITRIC ACID/CREATININE RATIO, RANDOM URINE', '', 'mg/g creat', '51792-0'],
+    ['PORPHOBILINOGEN, QUANTITATIVE, RANDOM URINE', '', 'umol/L', '2811-8'],
+    ['PORPHOBILINOGEN, RANDOM URINE', '', 'umol/L', '2811-8'],
+    ['PBG, RANDOM URINE', '', 'umol/L', '2811-8'],
+    ['PORPHOBILINOGEN, QUANTITATIVE, RANDOM URINE', '', 'mg/L', '24446-7'],
+  ],
 };
 
 /** The entries exist and no two share a code: look-alikes keep codes of their own. */
@@ -613,4 +735,31 @@ test('a viral load in words keeps its code', () => {
     assert.notEqual(unit, '', id);
     assert.equal(codes[''], codes[unit], id);
   }
+});
+
+test('hormones, cancer markers, stool and saliva: look-alikes have codes of their own', () => {
+  differ('t3-reverse', 't3-free', 't3-total');
+  differ('thyroglobulin', 'thyroglobulin-antibodies');
+  differ('dhea', 'dhea-sulfate');
+  differ('cortisol-saliva', 'cortisol-total');
+  differ('insulin', 'proinsulin');
+  differ('estrone', 'estradiol', 'estriol');
+  differ('epinephrine-plasma', 'norepinephrine-plasma', 'dopamine-plasma');
+  differ('ca-15-3', 'ca-27-29', 'ca-19-9', 'ca-125', 'calcium');
+  differ('il-6', 'tnf-alpha');
+  differ('h-pylori-antigen-stool', 'h-pylori-breath-test');
+  differ('urine-albumin', 'urine-albumin-creatinine-ratio', 'urine-protein-creatinine-ratio');
+});
+
+test('cortisol and alpha-1 antitrypsin without a specimen are the blood tests', () => {
+  const dict = createDictionary(load());
+  assert.equal(dict.match('CORTISOL, TOTAL')?.id, 'cortisol-total');
+  assert.equal(dict.match('ALPHA-1-ANTITRYPSIN, QUANT')?.id, 'alpha-1-antitrypsin');
+});
+
+test('a urinalysis dipstick protein stays the dipstick; the amount in mg/dL is its own test', () => {
+  const dict = createDictionary(load());
+  assert.equal(dict.match('PROTEIN', 'URINALYSIS')?.id, 'urine-protein');
+  assert.equal(dict.match('PROTEIN, TOTAL, RANDOM URINE')?.id, 'urine-protein-total');
+  assert.equal(dict.match('PROTEIN, TOTAL, RANDOM URINE', 'URINALYSIS')?.id, 'urine-protein-total');
 });

@@ -26,6 +26,8 @@ const UNIT_MAP = {
   'log iu/ml': '{Log_IU}/mL', 'log10 iu/ml': '{Log_IU}/mL', 'ru/ml': '{RU}/mL',
   // G6PD: units per gram of hemoglobin, printed "Hb" or "Hgb".
   'u/g hb': 'U/g{Hb}', 'u/g hgb': 'U/g{Hb}',
+  // Ratios to creatinine and stool: "mg/g creat" is not "mg/g".
+  'mg/g creat': 'mg/g{creat}', 'mcg/g': 'ug/g',
 };
 
 export const UCUM_UNITS = new Set(Object.values(UNIT_MAP));
@@ -42,7 +44,7 @@ export function normalizeUnit(text) {
 const PRINTED_UNITS = {
   '[IU]/mL': 'IU/mL', 'u[IU]/mL': 'uIU/mL', 'm[IU]/L': 'mIU/L', 'm[IU]/mL': 'mIU/mL', '[IU]/L': 'IU/L',
   'mL/min/{1.73_m2}': 'mL/min/1.73m2', '10*3/uL': 'Thousand/uL', '10*6/uL': 'Million/uL', '/uL': 'cells/uL',
-  '/[HPF]': '/HPF', '/[LPF]': '/LPF', 'ug/g{creat}': 'mcg/g creat', Ao: 'Angstrom',
+  '/[HPF]': '/HPF', '/[LPF]': '/LPF', 'ug/g{creat}': 'mcg/g creat', 'mg/g{creat}': 'mg/g creat', 'ug/g': 'mcg/g', Ao: 'Angstrom',
   s: 'sec', 'ng/mL{RBCs}': 'ng/mL RBC', '/100{WBCs}': '/100 WBC', 'mg/L{FEU}': 'mg/L FEU', 'ug/mL{FEU}': 'mcg/mL FEU', 'ng/mL{FEU}': 'ng/mL FEU', 'ng/mL{DDU}': 'ng/mL DDU',
   "[arb'U]/mL": 'AU/mL', "[arb'U]": 'units', "[GPL'U]/mL": 'GPL-U/mL', "[MPL'U]/mL": 'MPL-U/mL', "[APL'U]/mL": 'APL-U/mL',
   '{AI}': 'AI', '{index}': 'index', '{titer}': 'titer',
