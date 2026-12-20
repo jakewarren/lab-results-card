@@ -9,7 +9,7 @@ const CATEGORY = 'http://terminology.hl7.org/CodeSystem/observation-category';
 /** @param {import('./dictionary.js').DictEntry} entry @param {string} unit @param {import('./values.js').Value} [value]
  *  @returns {string|undefined} undefined when the entry lists no code for the unit, or when a viral load's number has none: it may be the logarithm */
 export function codeFor(entry, unit, value) {
-  if (unit === '' && /\d/.test(value?.text) && hasLogarithm(entry)) return undefined;
+  if (unit === '' && /\d|\blog/i.test(value?.text) && hasLogarithm(entry)) return undefined;
   return Object.hasOwn(entry.codes, unit) ? entry.codes[unit] : undefined;
 }
 

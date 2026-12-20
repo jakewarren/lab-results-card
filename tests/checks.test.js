@@ -52,7 +52,8 @@ test('unitIssue: a viral load without a unit may be the amount or its logarithm,
     assert.equal(unitIssue(load, '{Log_IU}/mL', value), false, value.text);
     assert.deepEqual(check([row({ entry: load, value, unit: '', range: null })], { pdfText: '' }), [['unit-unexpected']], value.text);
   }
-  assert.equal(unitIssue(load, '', txt('NOT DETECTED')), false);
+  for (const text of ['NOT DETECTED', 'NOT DETECTED IU/mL']) assert.equal(unitIssue(load, '', txt(text)), false, text);
+  assert.equal(unitIssue(load, '', txt('NOT DETECTED Log IU/mL')), true);
   // With one code for every unit, or none for a logarithm, nothing is in doubt.
   for (const codes of [{ '{index}': 'x', '': 'x' }, { '': 'x', 'mg/dL': 'y' }]) assert.equal(unitIssue({ codes }, '', num(6.1)), false);
 });
