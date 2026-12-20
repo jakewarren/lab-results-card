@@ -11,6 +11,19 @@ export function normalizeName(text) {
 const redCells = (text) => normalizeName(text).replace(/\bRED BLOOD CELLS?\b/g, 'RBC')
   .replace(/\b(MAGNESIUM|FOLATE|ZINC|SELENIUM|POTASSIUM) RBC\b|\bRBC (MAGNESIUM|FOLATE|ZINC|SELENIUM|POTASSIUM)\b/g, '$1$2 RBC');
 
+/** Specimens other than blood and urine, as headings and names say them. The words on one line are one specimen. */
+const SPECIMENS = [
+  /\b(CSF|CEREBROSPINAL FLUID)\b/,
+  /\b(ORAL FLUID|SALIVA|SALIVARY)\b/,
+  /\bHAIR\b/,
+  /\bNAILS?\b/,
+  /\bASPIRATE\b/,
+  /\bBODY FLUID\b/,
+  /\b(STOOL|FECES|FECAL)\b/,
+];
+/** Antibiotics tested on a germ, and drug panels: from urine or oral fluid, often without saying so. Therapeutic monitoring is about levels in blood. */
+const NOT_DRUG_LEVELS = /\b(CULTURE|SUSCEPTIBILITY|SUSCEPTIBILITIES|MIC|ISOLATE|CONFIRMATION|DRUG SCREEN|(?<!THERAPEUTIC )DRUG MONITORING)\b/;
+
 /** @param {{tests: DictEntry[]}} data */
 export function createDictionary(data) {
   const entries = data.tests;
@@ -29,7 +42,11 @@ export function createDictionary(data) {
     const place = ` ${[context, name].map(redCells).join(' ')} `;
     const inContext = (key) => place.includes(key === 'URIN' ? ' URIN' : ` ${key} `);
     // Under a urine heading a bare "CREATININE" is urine: never fall back to the blood test.
-    const fits = cands.filter((e) => !inContext('URIN') || /urine/i.test(e.name));
+    // The same goes for other specimens: "GLUCOSE, CSF" above "GLUCOSE" is not blood glucose.
+    const others = SPECIMENS.filter((s) => s.test(place));
+    const fits = cands.filter((e) => (!inContext('URIN') || /urine/i.test(e.name))
+      && others.every((s) => keys(e).some((k) => s.test(k)))
+      && !(e.category === 'Medications' && NOT_DRUG_LEVELS.test(place)));
     return fits.find((e) => e.context && inContext(normalizeName(e.context))) ?? fits.find((e) => !e.context) ?? null;
   }
 

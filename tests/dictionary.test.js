@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { normalizeName, createDictionary } from '../site/lib/dictionary.js';
 
 test('normalizeName', () => {
@@ -65,6 +66,72 @@ test('a name that says urine is its own context', () => {
   assert.equal(d.match('SODIUM, URINE', 'CHEMISTRY'), usodium);
   assert.equal(d.match('SODIUM', 'CHEMISTRY'), sodium);
 });
+
+// The names below are real ones: these tests need the page's own dictionary.
+const real = createDictionary(JSON.parse(readFileSync(new URL('../site/data/dictionary.json', import.meta.url), 'utf8')));
+const matches = (lines) => {
+  for (const [name, heading, id] of lines) assert.equal(real.match(name, heading)?.id ?? null, id, `${name} under "${heading}"`);
+};
+
+test('a heading that names another specimen never matches a blood entry', () => matches([
+  ['ACE', 'ANGIOTENSIN CONVERTING ENZYME (ACE), CSF', null],
+  ['HIV-1 RNA, QUANTITATIVE, REAL-TIME PCR', 'HIV-1 RNA, QUANTITATIVE REAL-TIME PCR, CSF', null],
+  ['WEST NILE VIRUS IGG', 'WEST NILE VIRUS ANTIBODIES, CEREBROSPINAL FLUID', null],
+  ['GLUCOSE', 'GLUCOSE, CSF', null],
+  ['GLUCOSE', 'GLUCOSE, BODY FLUID', null],
+  ['THYROGLOBULIN', 'THYROGLOBULIN, FINE NEEDLE ASPIRATE', null],
+  ['SELENIUM', 'SELENIUM, HAIR', null],
+  ['SELENIUM', 'SELENIUM, NAILS', null],
+  ['COTININE', 'NICOTINE AND COTININE, ORAL FLUID', null],
+  ['CLONAZEPAM', 'BENZODIAZEPINES, ORAL FLUID', null],
+  ['CORTISOL', 'CORTISOL, SALIVA', null],
+  ['CORTISOL, TOTAL', 'CORTISOL, SALIVA', null],
+  ['ALPHA-1-ANTITRYPSIN', 'ALPHA-1-ANTITRYPSIN, RANDOM FECES', null],
+  ['ALPHA-1-ANTITRYPSIN, QUANT', 'ALPHA-1-ANTITRYPSIN, RANDOM FECES', null],
+]));
+
+test('an entry of that specimen matches, whatever word the heading has for it', () => {
+  matches([
+    ['CORTISOL, SALIVA', '', 'cortisol-saliva'],
+    ['CORTISOL, SALIVA', 'CORTISOL, LC/MS, ORAL FLUID', 'cortisol-saliva'],
+    ['CALPROTECTIN, STOOL', 'FECAL CALPROTECTIN', 'calprotectin-stool'],
+    ['PANCREATIC ELASTASE-1', 'PANCREATIC ELASTASE, FECES', 'pancreatic-elastase'],
+    ['CORTISOL, SALIVA', 'CALPROTECTIN, STOOL', null],
+  ]);
+  for (const words of [['SALIVA', 'SALIVARY', 'ORAL FLUID'], ['STOOL', 'FECES', 'FECAL']]) {
+    const own = real.entries.filter((x) => words.some((w) => normalizeName([x.name, ...x.aliases].join(' ')).split(' ').includes(w)));
+    assert.ok(own.length);
+    for (const x of own) for (const n of [x.name, ...x.aliases]) matches(['', ...words].map((heading) => [n, heading, x.id]));
+  }
+});
+
+test('a specimen is a whole word', () => matches([
+  ['GLUCOSE', 'SNAIL AND MOHAIR', 'glucose'],
+  ['GLUCOSE', 'GLUCOSE TOLERANCE TEST, ORAL', 'glucose'],
+  ['CLONAZEPAM', 'MICROBIOLOGY AND CHEMISTRY', 'clonazepam'],
+]));
+
+test("a drug's name in a culture or a drug screen is not its level in blood", () => matches([
+  ['VANCOMYCIN', 'CULTURE, AEROBIC BACTERIA', null],
+  ['GENTAMICIN', 'CULTURE, AEROBIC BACTERIA', null],
+  ['VANCOMYCIN', 'SUSCEPTIBILITY', null],
+  ['GENTAMICIN', 'SUSCEPTIBILITIES', null],
+  ['GENTAMICIN', 'ISOLATE 1 MIC', null],
+  ['VANCOMYCIN, TROUGH', '', 'vancomycin-trough'],
+  ['CLONAZEPAM', 'BENZODIAZEPINES CONFIRMATION', null],
+  ['CLONAZEPAM', 'DRUG MONITORING, BENZODIAZEPINES', null],
+  ['CLONAZEPAM', 'DRUG SCREEN, 10 PANEL', null],
+  ['CLONAZEPAM', 'THERAPEUTIC DRUG MONITORING', 'clonazepam'],
+  ['CLONAZEPAM', '', 'clonazepam'],
+]));
+
+test('a culture, a confirmation or a sensitivity in the heading of any other test changes nothing', () => matches([
+  ['GLUCOSE', 'URINALYSIS, COMPLETE W/REFLEX TO CULTURE', 'urine-glucose'],
+  ['HEPATITIS B SURFACE ANTIGEN', 'HEPATITIS B SURFACE ANTIGEN W/REFL CONFIRMATION', 'hepatitis-b-surface-antigen'],
+  ['HIV AG/AB, 4TH GEN', 'HIV AG/AB, 4TH GEN W/REFL CONFIRMATION', 'hiv-antigen-antibody'],
+  ['HS CRP', 'C-REACTIVE PROTEIN, HIGH SENSITIVITY', 'hs-crp'],
+  ['C-REACTIVE PROTEIN', 'C-REACTIVE PROTEIN, HIGH SENSITIVITY', 'crp'],
+]));
 
 test('no fuzzy match', () => {
   assert.equal(dict.match('GLUCOSE TOLERANCE'), null);
